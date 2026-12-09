@@ -27,4 +27,4 @@ containers/
     Containerfile
 ```
 
-Add each new image as its own directory and add a matrix entry to `.github/workflows/publish.yml`.
+Add each new image as its own directory and a build step to `.github/workflows/publish.yml` after its parent.

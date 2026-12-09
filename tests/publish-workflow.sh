@@ -18,6 +18,17 @@ version_variable() {
   esac
 }
 
+version_environment() {
+  case "$1" in
+    base) echo BASE_VERSION ;;
+    go) echo GO_DEV_VERSION ;;
+    rust) echo RUST_DEV_VERSION ;;
+    bevy) echo BEVY_DEV_VERSION ;;
+  esac
+}
+
+images="base go rust bevy"
+
 grep -qF '  pull_request:' "$workflow" || fail "does not run on pull requests"
 grep -qF '  workflow_dispatch:' "$workflow" || fail "does not run on manual dispatch"
 grep -qF 'platforms: linux/amd64' "$workflow" || fail "does not build linux/amd64"
@@ -26,50 +37,66 @@ grep -qF "if: github.event_name != 'pull_request'" "$workflow" \
   || fail "push step does not skip pull requests"
 grep -qF 'docker push' "$workflow" || fail "does not push built images"
 
-actual=$(awk '
-  /^[[:space:]]+matrix:/ { in_matrix = 1; next }
-  in_matrix && /^[[:space:]]*- image:/ { print $3 }
-' "$workflow" | sort)
+order=$(awk '
+  /^[[:space:]]+context: containers\// {
+    sub(/^.*containers\//, "")
+    sub(/\/.*$/, "")
+    print
+  }
+' "$workflow")
 
-expected=$(printf '%s\n' base-dev go-dev rust-dev bevy-dev | sort)
-[ "$actual" = "$expected" ] || fail "matrix images are: $(echo $actual)"
-
-for image in base go rust bevy; do
+for image in $images; do
   grep -qF "context: containers/$image" "$workflow" \
     || fail "missing $image-dev build context"
   grep -qF "file: containers/$image/Containerfile" "$workflow" \
     || fail "missing $image-dev Containerfile"
+
+  count=$(printf '%s\n' "$order" | grep -cx "$image" || true)
+  [ "$count" -eq 1 ] || fail "builds $image-dev $count times"
 done
 
-matrix_versions=$(awk '
-  /^[[:space:]]+matrix:/ { in_matrix = 1; next }
-  in_matrix && /^[[:space:]]*- image:/ { image = $3; next }
-  in_matrix && /^[[:space:]]+version:/ {
-    version = $2
-    gsub(/"/, "", version)
-    print image, version
-  }
-' "$workflow")
+line_of() {
+  printf '%s\n' "$order" | grep -nx "$1" | cut -d: -f1
+}
 
-for image in base go rust bevy; do
+base_line=$(line_of base)
+go_line=$(line_of go)
+rust_line=$(line_of rust)
+bevy_line=$(line_of bevy)
+
+[ "$base_line" -lt "$go_line" ] || fail "builds go-dev before base-dev"
+[ "$base_line" -lt "$rust_line" ] || fail "builds rust-dev before base-dev"
+[ "$rust_line" -lt "$bevy_line" ] || fail "builds bevy-dev before rust-dev"
+
+for image in $images; do
   variable=$(version_variable "$image")
+  environment=$(version_environment "$image")
   expected=$(sed -n "s/^${variable} := \"\([^\"]*\)\"/\1/p" "$justfile")
   [ -n "$expected" ] || fail "$justfile does not define $variable"
 
-  actual=$(printf '%s\n' "$matrix_versions" | awk -v name="$image-dev" '$1 == name { print $2 }')
+  actual=$(sed -n "s/^[[:space:]]*${environment}: \"\([^\"]*\)\"$/\1/p" "$workflow")
   [ "$actual" = "$expected" ] \
     || fail "$image-dev version is '${actual:-missing}', expected '$expected'"
+
+  grep -qF 'type=raw,value=${{ env.'"$environment"' }},enable={{is_default_branch}}' "$workflow" \
+    || fail "$image-dev does not tag its own version"
+  grep -qF "$image-dev:\${{ env.$environment }}" "$workflow" \
+    || fail "$image-dev is not tagged locally with its version"
 done
 
-grep -qF 'type=raw,value=${{ matrix.version }},enable={{is_default_branch}}' "$workflow" \
-  || fail "does not tag each image with its own version"
 grep -qF 'type=raw,value=latest,enable={{is_default_branch}}' "$workflow" \
   || fail "does not tag latest"
 
-grep -qF 'org.opencontainers.image.revision=${{ github.sha }}' "$workflow" \
-  || fail "does not record the source commit in the revision label"
-grep -qF 'labels: ${{ steps.meta.outputs.labels }}' "$workflow" \
-  || fail "does not apply the resolved labels to the image"
+revision_count=$(grep -cF 'org.opencontainers.image.revision=${{ github.sha }}' "$workflow" || true)
+[ "$revision_count" -eq 4 ] \
+  || fail "records the source commit $revision_count times, expected 4"
+label_count=$(grep -cF 'labels: ${{ steps.meta-' "$workflow" || true)
+[ "$label_count" -eq 4 ] \
+  || fail "applies resolved labels $label_count times, expected 4"
+
+scan_count=$(grep -cF 'severity: CRITICAL' "$workflow" || true)
+[ "$scan_count" -eq 4 ] || fail "scans $scan_count images with Trivy, expected 4"
+grep -qF "exit-code: '1'" "$workflow" || fail "does not fail on a critical finding"
 
 grep -qF 'ralph-rust' "$workflow" && fail "still builds ralph-rust"
 
