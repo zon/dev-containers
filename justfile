@@ -30,7 +30,11 @@ default:
 build: build-base build-go build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-publish test-base test-go test-rust test-bevy
+test: test-publish test-versions test-base test-go test-rust test-bevy
+
+# Confirm a change to one image's version leaves the others unchanged.
+test-versions:
+    tests/version-independence.sh
 
 # Confirm the publish workflow builds every image and only pushes off pull requests.
 test-publish:
@@ -42,6 +46,7 @@ push: push-base push-go push-rust push-bevy
 # Build the base development image.
 build-base:
     podman build \
+      --build-arg BASE_VERSION={{base_version}} \
       -t {{base_image}}:dev \
       -t {{base_image}}:{{base_version}} \
       -f containers/base/Containerfile containers/base
@@ -66,6 +71,7 @@ push-base:
 # Build the Go development image.
 build-go: build-base
     podman build \
+      --build-arg GO_DEV_VERSION={{go_dev_version}} \
       -t {{go_image}}:dev \
       -t {{go_image}}:{{go_dev_version}} \
       -f containers/go/Containerfile containers/go
@@ -88,6 +94,7 @@ push-go:
 # Build the Rust development image.
 build-rust: build-base
     podman build \
+      --build-arg RUST_DEV_VERSION={{rust_dev_version}} \
       -t {{rust_image}}:dev \
       -t {{rust_image}}:{{rust_dev_version}} \
       -f containers/rust/Containerfile containers/rust
@@ -113,6 +120,7 @@ push-rust:
 # Build the Bevy development image.
 build-bevy: build-rust
     podman build \
+      --build-arg BEVY_DEV_VERSION={{bevy_dev_version}} \
       -t {{bevy_image}}:dev \
       -t {{bevy_image}}:{{bevy_dev_version}} \
       -f containers/bevy/Containerfile containers/bevy
