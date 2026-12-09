@@ -94,9 +94,28 @@ label_count=$(grep -cF 'labels: ${{ steps.meta-' "$workflow" || true)
 [ "$label_count" -eq 4 ] \
   || fail "applies resolved labels $label_count times, expected 4"
 
+trivy_count=$(grep -cF 'uses: aquasecurity/trivy-action@' "$workflow" || true)
+[ "$trivy_count" -eq 4 ] || fail "runs Trivy $trivy_count times, expected 4"
 scan_count=$(grep -cF 'severity: CRITICAL' "$workflow" || true)
 [ "$scan_count" -eq 4 ] || fail "scans $scan_count images with Trivy, expected 4"
-grep -qF "exit-code: '1'" "$workflow" || fail "does not fail on a critical finding"
+exit_count=$(grep -cF "exit-code: '1'" "$workflow" || true)
+[ "$exit_count" -eq 4 ] \
+  || fail "sets the Trivy exit code $exit_count times, expected 4"
+
+push_line=$(grep -nF 'name: Push images' "$workflow" | cut -d: -f1 | head -n 1 || true)
+[ -n "$push_line" ] || fail "does not push built images"
+
+for image in $images; do
+  build_line=$(grep -nF "name: Build $image-dev" "$workflow" | cut -d: -f1 | head -n 1 || true)
+  scan_line=$(grep -nF "name: Scan $image-dev with Trivy" "$workflow" | cut -d: -f1 | head -n 1 || true)
+  [ -n "$build_line" ] || fail "does not build $image-dev"
+  [ -n "$scan_line" ] || fail "does not scan $image-dev with Trivy"
+  [ "$build_line" -lt "$scan_line" ] || fail "scans $image-dev before building it"
+  [ "$scan_line" -lt "$push_line" ] || fail "pushes before scanning $image-dev"
+
+  image_ref='image-ref: ${{ fromJSON(steps.meta-'"$image"'.outputs.json).tags[0] }}'
+  grep -qF "$image_ref" "$workflow" || fail "does not scan the $image-dev image"
+done
 
 grep -qF 'ralph-rust' "$workflow" && fail "still builds ralph-rust"
 
