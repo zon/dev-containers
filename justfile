@@ -3,6 +3,7 @@ rust_dev_version := "1.0.0"
 bevy_dev_version := "1.0.0"
 
 go_version := "1.27.5"
+go_dev_version := "1.0.0"
 go_gopls_version := "v0.24.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
@@ -28,7 +29,7 @@ default:
 # Build every image.
 build: build-base build-go build-rust build-bevy
 
-# Confirm every built image carries its tools.
+# Confirm every built image carries its version and tools.
 test: test-base test-go test-rust test-bevy
 
 # Push every local development tag to GHCR.
@@ -41,8 +42,10 @@ build-base:
       -t {{base_image}}:{{base_version}} \
       -f containers/base/Containerfile containers/base
 
-# Confirm the base image carries its pinned tools and Ralph runtime.
+# Confirm the base image carries its version, pinned tools, and Ralph runtime.
 test-base: build-base
+    podman image exists {{base_image}}:{{base_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{base_image}}:dev)" = "{{base_version}}"
     podman run --rm --entrypoint /bin/sh {{base_image}}:dev -lc \
       'git --version | grep -F {{base_git_version}} \
        && gh --version | grep -F {{base_gh_version}} \
@@ -60,10 +63,14 @@ push-base:
 build-go: build-base
     podman build \
       -t {{go_image}}:dev \
+      -t {{go_image}}:{{go_dev_version}} \
       -f containers/go/Containerfile containers/go
 
-# Confirm the Go image carries its pinned toolchain and tools.
+# Confirm the Go image carries its version, pinned parent, toolchain, and tools.
 test-go: build-go
+    podman image exists {{go_image}}:{{go_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{go_image}}:dev)" = "{{go_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
     podman run --rm --entrypoint /bin/sh {{go_image}}:dev -lc \
       'go version | grep -F {{go_version}} \
        && gopls version | grep -F {{go_gopls_version}} \
@@ -81,8 +88,11 @@ build-rust: build-base
       -t {{rust_image}}:{{rust_dev_version}} \
       -f containers/rust/Containerfile containers/rust
 
-# Confirm the Rust image carries its pinned toolchain and no Bevy native libraries.
+# Confirm the Rust image carries its version, pinned parent, toolchain, and no Bevy native libraries.
 test-rust: build-rust
+    podman image exists {{rust_image}}:{{rust_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{rust_image}}:dev)" = "{{rust_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/rust/Containerfile
     podman run --rm --entrypoint /bin/sh {{rust_image}}:dev -lc \
       'rustc --version | grep -F {{rust_version}} \
        && cargo --version | grep -F {{rust_version}} \
@@ -103,8 +113,11 @@ build-bevy: build-rust
       -t {{bevy_image}}:{{bevy_dev_version}} \
       -f containers/bevy/Containerfile containers/bevy
 
-# Confirm the Bevy image carries its pinned toolchain and native libraries.
+# Confirm the Bevy image carries its version, pinned parent, toolchain, and native libraries.
 test-bevy: build-bevy
+    podman image exists {{bevy_image}}:{{bevy_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{bevy_image}}:dev)" = "{{bevy_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/rust-dev:{{rust_dev_version}}' containers/bevy/Containerfile
     podman run --rm --entrypoint /bin/sh {{bevy_image}}:dev -lc \
       'rustc --version | grep -F {{rust_version}} \
        && cargo --version | grep -F {{rust_version}} \
