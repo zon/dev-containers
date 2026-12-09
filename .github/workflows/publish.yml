@@ -72,7 +72,7 @@ jobs:
           labels: ${{ steps.meta-base.outputs.labels }}
 
       - name: Scan base-dev with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta-base.outputs.json).tags[0] }}
           format: table
@@ -105,7 +105,7 @@ jobs:
           labels: ${{ steps.meta-go.outputs.labels }}
 
       - name: Scan go-dev with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta-go.outputs.json).tags[0] }}
           format: table
@@ -138,7 +138,7 @@ jobs:
           labels: ${{ steps.meta-rust.outputs.labels }}
 
       - name: Scan rust-dev with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta-rust.outputs.json).tags[0] }}
           format: table
@@ -171,7 +171,7 @@ jobs:
           labels: ${{ steps.meta-bevy.outputs.labels }}
 
       - name: Scan bevy-dev with Trivy
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta-bevy.outputs.json).tags[0] }}
           format: table
