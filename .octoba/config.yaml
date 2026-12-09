@@ -12,3 +12,11 @@ workflows:
   github.zon/dev-containers.push:
     mutex: update
     prompt: Use the update-dependency skill.
+
+  github.zon/ralph.push:
+    mutex: update
+    prompt: Use the update-dependency skill to update ralph to the latest dev prerelease.
+
+  github.zon/octoba.push:
+    mutex: update
+    prompt: Use the update-dependency skill to update octoba to the latest dev prerelease.
