@@ -28,15 +28,19 @@ jobs:
           - image: base-dev
             context: containers/base
             file: containers/base/Containerfile
+            version: "1.0.0"
           - image: go-dev
             context: containers/go
             file: containers/go/Containerfile
+            version: "1.0.0"
           - image: rust-dev
             context: containers/rust
             file: containers/rust/Containerfile
+            version: "1.0.0"
           - image: bevy-dev
             context: containers/bevy
             file: containers/bevy/Containerfile
+            version: "1.0.0"
 
     steps:
       - name: Check out the repository
@@ -59,6 +63,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: |
+            type=raw,value=${{ matrix.version }},enable={{is_default_branch}}
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short,prefix=sha-
 

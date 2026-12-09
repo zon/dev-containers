@@ -2,10 +2,20 @@
 set -eu
 
 workflow=${1:-.github/workflows/publish.yml}
+justfile=${2:-justfile}
 
 fail() {
   echo "publish workflow: $*" >&2
   exit 1
+}
+
+version_variable() {
+  case "$1" in
+    base) echo base_version ;;
+    go) echo go_dev_version ;;
+    rust) echo rust_dev_version ;;
+    bevy) echo bevy_dev_version ;;
+  esac
 }
 
 grep -qF '  pull_request:' "$workflow" || fail "does not run on pull requests"
@@ -30,6 +40,31 @@ for image in base go rust bevy; do
   grep -qF "file: containers/$image/Containerfile" "$workflow" \
     || fail "missing $image-dev Containerfile"
 done
+
+matrix_versions=$(awk '
+  /^[[:space:]]+matrix:/ { in_matrix = 1; next }
+  in_matrix && /^[[:space:]]*- image:/ { image = $3; next }
+  in_matrix && /^[[:space:]]+version:/ {
+    version = $2
+    gsub(/"/, "", version)
+    print image, version
+  }
+' "$workflow")
+
+for image in base go rust bevy; do
+  variable=$(version_variable "$image")
+  expected=$(sed -n "s/^${variable} := \"\([^\"]*\)\"/\1/p" "$justfile")
+  [ -n "$expected" ] || fail "$justfile does not define $variable"
+
+  actual=$(printf '%s\n' "$matrix_versions" | awk -v name="$image-dev" '$1 == name { print $2 }')
+  [ "$actual" = "$expected" ] \
+    || fail "$image-dev version is '${actual:-missing}', expected '$expected'"
+done
+
+grep -qF 'type=raw,value=${{ matrix.version }},enable={{is_default_branch}}' "$workflow" \
+  || fail "does not tag each image with its own version"
+grep -qF 'type=raw,value=latest,enable={{is_default_branch}}' "$workflow" \
+  || fail "does not tag latest"
 
 grep -qF 'ralph-rust' "$workflow" && fail "still builds ralph-rust"
 
