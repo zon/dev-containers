@@ -30,7 +30,11 @@ default:
 build: build-base build-go build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-base test-go test-rust test-bevy
+test: test-publish test-base test-go test-rust test-bevy
+
+# Confirm the publish workflow builds every image and only pushes off pull requests.
+test-publish:
+    tests/publish-workflow.sh
 
 # Push every local development tag to GHCR.
 push: push-base push-go push-rust push-bevy

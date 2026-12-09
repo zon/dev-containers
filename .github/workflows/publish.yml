@@ -25,14 +25,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - image: ralph-rust
+          - image: base-dev
+            context: containers/base
+            file: containers/base/Containerfile
+          - image: go-dev
+            context: containers/go
+            file: containers/go/Containerfile
+          - image: rust-dev
             context: containers/rust
             file: containers/rust/Containerfile
-            ralph_version: "28.8.0"
-            tool: rust
-            tool_version: "1.99.1"
-            build_args: |
-              RUST_VERSION=1.99.1
+          - image: bevy-dev
+            context: containers/bevy
+            file: containers/bevy/Containerfile
 
     steps:
       - name: Check out the repository
@@ -56,7 +60,6 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=ralph-${{ matrix.ralph_version }}-${{ matrix.tool }}-${{ matrix.tool_version }}
             type=sha,format=short,prefix=sha-
 
       - name: Build
@@ -69,9 +72,6 @@ jobs:
           push: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            RALPH_VERSION=${{ matrix.ralph_version }}
-            ${{ matrix.build_args }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
