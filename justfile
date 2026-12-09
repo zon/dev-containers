@@ -11,7 +11,7 @@ go_golangci_lint_version := "2.16.0"
 terraform_version := "1.17.3"
 terraform_dev_version := "1.0.0"
 
-base_version := "1.0.1"
+base_version := "1.0.2"
 base_git_version := "2.56.1"
 base_gh_version := "2.106.1"
 base_ralph_version := "29.1.32"
