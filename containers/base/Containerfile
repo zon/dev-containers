@@ -84,7 +84,7 @@ ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 # the package's postinstall to select the native OpenCode binary. Without it
 # the install leaves the shebang-less bin/opencode.exe stub that fails as
 # "exec format error".
-ARG OPENCODE_VERSION=2.5.0
+ARG OPENCODE_VERSION=2.5.1
 RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
  && mkdir -p /out \
  && cp "$(readlink -f "$(command -v opencode)")" /out/opencode
@@ -94,7 +94,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.0
+ARG BASE_VERSION=1.0.1
 ARG GH_VERSION=2.106.1
 ARG GH_SHA256=a59bff59fb9652db1047e4574d0cdfb8be907fbc46921edea60555b3a43abcf8
 ARG KUBECTL_VERSION=v1.37.4
