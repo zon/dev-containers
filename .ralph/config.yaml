@@ -6,6 +6,6 @@ variant: high
 workflow:
   image:
     repository: ghcr.io/zon/base-dev
-    tag: "1.0.0"
+    tag: "1.0.3"
   context: lab
   namespace: ralph-lab
