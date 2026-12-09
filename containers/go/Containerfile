@@ -4,13 +4,40 @@
 FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS go-tools
 
 ARG GOPLS_VERSION=v0.24.0
+ARG AIR_VERSION=v1.67.4
+ARG AIR_TEXT_VERSION=v0.44.0
+ARG TEMPL_VERSION=v0.3.1118
+ARG TEMPL_NET_VERSION=v0.63.0
+ARG GOVULNCHECK_VERSION=v1.10.0
 
 ENV CGO_ENABLED=0
+RUN mkdir -p /out
 RUN GOBIN=/out go install golang.org/x/tools/gopls@${GOPLS_VERSION}
 
-FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.3
+# air and templ releases still ship golang.org/x/text and golang.org/x/net with
+# known HIGH findings, and a released binary cannot be patched. Build them from
+# source with those dependencies raised. Drop each override once its release
+# ships the fixed version.
+RUN mkdir -p /tmp/air && cd /tmp/air \
+ && go mod init tools \
+ && GOFLAGS=-mod=mod go get github.com/air-verse/air@${AIR_VERSION} golang.org/x/text@${AIR_TEXT_VERSION} \
+ && GOFLAGS=-mod=mod go build -trimpath -ldflags "-s -w" -o /out/air github.com/air-verse/air
 
-ARG GO_DEV_VERSION=1.0.1
+RUN mkdir -p /tmp/templ && cd /tmp/templ \
+ && go mod init tools \
+ && GOFLAGS=-mod=mod go get github.com/a-h/templ/cmd/templ@${TEMPL_VERSION} golang.org/x/net@${TEMPL_NET_VERSION} \
+ && GOFLAGS=-mod=mod go build -trimpath -ldflags "-s -w" -o /out/templ github.com/a-h/templ/cmd/templ
+
+# Keep the symbol table so govulncheck can scan prebuilt binaries with
+# -mode=binary.
+RUN mkdir -p /tmp/govulncheck && cd /tmp/govulncheck \
+ && go mod init tools \
+ && GOFLAGS=-mod=mod go get golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} \
+ && GOFLAGS=-mod=mod go build -trimpath -o /out/govulncheck golang.org/x/vuln/cmd/govulncheck
+
+FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.4
+
+ARG GO_DEV_VERSION=1.0.2
 ARG STATICCHECK_VERSION=2026.2.2
 ARG STATICCHECK_SHA256=14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c
 ARG GOLANGCI_LINT_VERSION=v2.16.0
@@ -23,6 +50,9 @@ LABEL org.opencontainers.image.title="go-dev" \
 
 COPY --from=go-tools /usr/local/go /usr/local/go
 COPY --from=go-tools /out/gopls /usr/local/bin/gopls
+COPY --from=go-tools /out/air /usr/local/bin/air
+COPY --from=go-tools /out/templ /usr/local/bin/templ
+COPY --from=go-tools /out/govulncheck /usr/local/bin/govulncheck
 
 RUN curl -fsSL "https://github.com/dominikh/go-tools/releases/download/${STATICCHECK_VERSION}/staticcheck_linux_amd64.tar.gz" -o /tmp/staticcheck.tar.gz \
  && echo "${STATICCHECK_SHA256}  /tmp/staticcheck.tar.gz" | sha256sum -c - \

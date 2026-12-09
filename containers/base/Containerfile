@@ -40,6 +40,9 @@ FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75
 
 ARG RALPH_VERSION=29.1.32
 ARG OCTOBA_VERSION=1.0.0-d52
+ARG ZPECS_COMMIT=561914f64207a16b51ebe934f0a76d70bf06a11a
+ARG OCR_VERSION=1.14.10
+ARG OCR_NET_VERSION=v0.65.0
 
 ENV CGO_ENABLED=0
 RUN mkdir /out
@@ -51,6 +54,26 @@ RUN git clone --quiet --depth 1 --branch "v${RALPH_VERSION}" https://github.com/
 RUN git clone --quiet --depth 1 --branch "v${OCTOBA_VERSION}" https://github.com/zon/octoba.git /tmp/octoba \
  && cd /tmp/octoba \
  && go build -trimpath -ldflags "-s -w -X github.com/zon/octoba/internal/version.Version=v${OCTOBA_VERSION}" -o /out/octoba ./cmd/octoba
+
+# The specs repository publishes no release tags, so the commit is the pin and
+# the VERSION file at that commit is the version the binary reports.
+RUN git clone --quiet https://github.com/zon/specs.git /tmp/specs \
+ && cd /tmp/specs \
+ && git checkout --quiet ${ZPECS_COMMIT} \
+ && go build -trimpath \
+      -ldflags "-s -w -X main.version=$(cat VERSION)" \
+      -o /out/zpecs ./cmd/zpecs
+
+# The Open Code Review release ships golang.org/x/net v0.60.0 with a known HIGH
+# finding, and a released binary cannot be patched. Build the command from the
+# release tag with the dependency raised. Drop the override once a release
+# ships golang.org/x/net v0.65.0 or later.
+RUN git clone --quiet --depth 1 --branch "v${OCR_VERSION}" https://github.com/alibaba/open-code-review.git /tmp/ocr \
+ && cd /tmp/ocr \
+ && GOFLAGS=-mod=mod go get golang.org/x/net@${OCR_NET_VERSION} \
+ && GOFLAGS=-mod=mod go build -trimpath \
+      -ldflags "-s -w -X main.Version=v${OCR_VERSION}" \
+      -o /out/ocr ./cmd/opencodereview
 
 FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS argo
 
@@ -94,7 +117,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.3
+ARG BASE_VERSION=1.0.4
 ARG GH_VERSION=2.106.1
 ARG GH_SHA256=a59bff59fb9652db1047e4574d0cdfb8be907fbc46921edea60555b3a43abcf8
 ARG KUBECTL_VERSION=v1.37.4
@@ -133,6 +156,8 @@ COPY --from=git /usr/local/libexec/git-core /usr/local/libexec/git-core
 COPY --from=git /usr/local/share/git-core /usr/local/share/git-core
 COPY --from=go-tools /out/ralph /usr/local/bin/ralph
 COPY --from=go-tools /out/octoba /usr/local/bin/octoba
+COPY --from=go-tools /out/zpecs /usr/local/bin/zpecs
+COPY --from=go-tools /out/ocr /usr/local/bin/ocr
 COPY --from=argo /out/argo /usr/local/bin/argo
 COPY --from=opencode /out/opencode /usr/local/bin/opencode
 

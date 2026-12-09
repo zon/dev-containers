@@ -1,6 +1,6 @@
 # Versions
 
-Every image carries its own version. A change to one image bumps only that image.
+Every image carries its own version. A change to one image bumps only that image. A change to a parent also bumps every child that pins it, so each child ships the new parent.
 
 ## Pins
 
