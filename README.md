@@ -1,65 +1,16 @@
-# Ralph Containers
+# Dev Containers
 
-Container images for [Ralph](https://github.com/zon/ralph) remote workflows. Each image extends the Ralph executor with a language toolchain so a project can build and test inside an Argo Workflow instead of on the developer's machine.
+Container images for CI/CD pipelines and coding agents. Each image starts from a small distribution base and installs the development tools a workflow needs, so a build, test, or agent run happens inside the image instead of on the developer's machine.
 
-The Ralph image carries Ralph, the argo command line, and OpenCode. It carries no language toolchain. Each image here adds one.
+The images form one family. `base-dev` carries shared tools, language images add one toolchain, and specialized images add the native libraries a project type needs.
 
-## Images
-
-| Image | Contents |
+| Image | Parent |
 | --- | --- |
-| `ghcr.io/zon/ralph-rust` | Rust stable with `rustfmt` and `clippy`, plus native build dependencies for Bevy, Winit, audio, and gamepad crates |
+| `ghcr.io/zon/base-dev` | Debian slim |
+| `ghcr.io/zon/go-dev` | `base-dev` |
+| `ghcr.io/zon/rust-dev` | `base-dev` |
+| `ghcr.io/zon/bevy-dev` | `rust-dev` |
 
-The Go image, `ghcr.io/zon/ralph-go`, now lives in the [Ralph repository](https://github.com/zon/ralph) under `toolchains/go`.
+Run an image by its version tag, for example `ghcr.io/zon/go-dev:1.0.0`.
 
-## Use an image
-
-Point Ralph at a published tag in `.ralph/config.yaml`:
-
-```yaml
-mode: remote
-
-workflow:
-  image:
-    repository: ghcr.io/zon/ralph-rust
-    tag: ralph-28.8.0-rust-1.99.1
-```
-
-The `latest` tag follows the `main` branch. Pin a version tag for reproducible runs.
-
-## Build locally
-
-The base Ralph image is an argument, so an image can track a different Ralph release:
-
-```bash
-podman build \
-  --build-arg RALPH_VERSION=28.8.0 \
-  --build-arg RUST_VERSION=1.99.1 \
-  -t ghcr.io/zon/ralph-rust:dev \
-  -f containers/rust/Containerfile containers/rust
-```
-
-Or use the just recipes:
-
-```bash
-just build
-just test
-```
-
-Name one image to build only that image, for example `just build-rust` or `just test-rust`. `just test` runs each toolchain command inside its built image.
-
-## Publish
-
-The `Publish containers` GitHub Actions workflow builds every image on pull requests and pushes `linux/amd64` images to GHCR on `main` and on manual dispatch. It scans each image with Trivy, fails on a critical finding, and authenticates with `GITHUB_TOKEN` using the repository's `packages: write` permission.
-
-Published packages are public so remote workflows can pull them without an image pull secret. If GitHub creates a future package as private, set it to public from **Package settings → Danger Zone → Change visibility**. Public package visibility is separate from repository visibility, and cannot be reversed.
-
-## Layout
-
-```text
-containers/
-  rust/
-    Containerfile
-```
-
-Add each new toolchain as its own directory and add a matrix entry to `.github/workflows/publish.yml`.
+See [Design](docs/design/README.md) for the image contents, versioning, usage, and delivery.

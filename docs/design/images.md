@@ -1,0 +1,30 @@
+# Images
+
+The images form one family. Each image starts from a small distribution base. A parent carries the tools its children share, so a child adds only what it needs.
+
+## Family
+
+| Image | Parent | Contents |
+| --- | --- | --- |
+| `ghcr.io/zon/base-dev` | Debian slim | git, gh, ralph, octoba |
+| `ghcr.io/zon/go-dev` | `base-dev` | Go toolchain, gopls, staticcheck, golangci-lint |
+| `ghcr.io/zon/rust-dev` | `base-dev` | Rust stable with rustfmt and clippy |
+| `ghcr.io/zon/bevy-dev` | `rust-dev` | Native build dependencies for Bevy, Winit, audio, and gamepad crates |
+
+`base-dev` carries the tools every workflow shares. Each language image adds one toolchain. `bevy-dev` adds native libraries that Bevy projects need.
+
+## Layout
+
+```text
+containers/
+  base/
+    Containerfile
+  go/
+    Containerfile
+  rust/
+    Containerfile
+  bevy/
+    Containerfile
+```
+
+Add each new image as its own directory and add a matrix entry to `.github/workflows/publish.yml`.
