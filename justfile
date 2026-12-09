@@ -1,5 +1,5 @@
-ralph_version := "28.8.0"
-rust_version := "1.99.1"
+rust_version := "1.100.1"
+rust_dev_version := "1.0.0"
 
 go_version := "1.27.5"
 go_gopls_version := "v0.24.0"
@@ -17,7 +17,7 @@ base_kubectl_version := "v1.37.4"
 
 base_image := "ghcr.io/zon/base-dev"
 go_image := "ghcr.io/zon/go-dev"
-rust_image := "ghcr.io/zon/ralph-rust"
+rust_image := "ghcr.io/zon/rust-dev"
 
 # List the available recipes.
 default:
@@ -72,18 +72,23 @@ test-go: build-go
 push-go:
     podman push {{go_image}}:dev
 
-# Build the Rust Ralph image.
-build-rust:
+# Build the Rust development image.
+build-rust: build-base
     podman build \
-      --build-arg RALPH_VERSION={{ralph_version}} \
-      --build-arg RUST_VERSION={{rust_version}} \
       -t {{rust_image}}:dev \
+      -t {{rust_image}}:{{rust_dev_version}} \
       -f containers/rust/Containerfile containers/rust
 
-# Confirm the Rust image carries the Rust toolchain.
+# Confirm the Rust image carries its pinned toolchain and no Bevy native libraries.
 test-rust: build-rust
     podman run --rm --entrypoint /bin/sh {{rust_image}}:dev -lc \
-      'rustc --version && cargo --version && rustfmt --version && cargo clippy --version'
+      'rustc --version | grep -F {{rust_version}} \
+       && cargo --version | grep -F {{rust_version}} \
+       && rustfmt --version | grep -F rustfmt \
+       && cargo clippy --version | grep -F clippy \
+       && ! dpkg -s libasound2-dev libudev-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libxkbcommon-dev libwayland-dev 2>/dev/null \
+          | grep -q "^Status: install ok installed"'
 
 # Push the Rust development tag to GHCR.
 push-rust:
