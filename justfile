@@ -8,6 +8,9 @@ go_gopls_version := "v0.24.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
 
+terraform_version := "1.17.3"
+terraform_dev_version := "1.0.0"
+
 base_version := "1.0.0"
 base_git_version := "2.56.1"
 base_gh_version := "2.106.1"
@@ -19,6 +22,7 @@ base_kubectl_version := "v1.37.4"
 
 base_image := "ghcr.io/zon/base-dev"
 go_image := "ghcr.io/zon/go-dev"
+terraform_image := "ghcr.io/zon/terraform-dev"
 rust_image := "ghcr.io/zon/rust-dev"
 bevy_image := "ghcr.io/zon/bevy-dev"
 
@@ -27,10 +31,10 @@ default:
     @just --list
 
 # Build every image.
-build: build-base build-go build-rust build-bevy
+build: build-base build-go build-terraform build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-publish test-ralph-image test-versions test-build-recipes test-test-recipes test-base test-go test-rust test-bevy
+test: test-publish test-ralph-image test-versions test-build-recipes test-test-recipes test-base test-go test-terraform test-rust test-bevy
 
 # Confirm the aggregate build recipe builds every image and each per-image recipe builds one.
 test-build-recipes:
@@ -53,7 +57,7 @@ test-ralph-image:
     tests/ralph-image.sh
 
 # Push every local development tag to GHCR.
-push: push-base push-go push-rust push-bevy
+push: push-base push-go push-terraform push-rust push-bevy
 
 # Build the base development image.
 build-base:
@@ -104,6 +108,26 @@ test-go: build-go
 # Push the Go development tag to GHCR.
 push-go:
     podman push {{go_image}}:dev
+
+# Build the Terraform development image.
+build-terraform: build-go
+    podman build \
+      --build-arg TERRAFORM_DEV_VERSION={{terraform_dev_version}} \
+      -t {{terraform_image}}:dev \
+      -t {{terraform_image}}:{{terraform_dev_version}} \
+      -f containers/terraform/Containerfile containers/terraform
+
+# Confirm the Terraform image carries its version, pinned parent, and tool.
+test-terraform: build-terraform
+    podman image exists {{terraform_image}}:{{terraform_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{terraform_image}}:dev)" = "{{terraform_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/go-dev:{{go_dev_version}}' containers/terraform/Containerfile
+    podman run --rm --entrypoint /bin/sh {{terraform_image}}:dev -lc \
+      'terraform version | grep -F {{terraform_version}}'
+
+# Push the Terraform development tag to GHCR.
+push-terraform:
+    podman push {{terraform_image}}:dev
 
 # Build the Rust development image.
 build-rust: build-base

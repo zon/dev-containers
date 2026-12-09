@@ -8,6 +8,7 @@ The images form one family. `base-dev` carries shared tools, language images add
 | --- | --- |
 | `ghcr.io/zon/base-dev` | Debian slim |
 | `ghcr.io/zon/go-dev` | `base-dev` |
+| `ghcr.io/zon/terraform-dev` | `go-dev` |
 | `ghcr.io/zon/rust-dev` | `base-dev` |
 | `ghcr.io/zon/bevy-dev` | `rust-dev` |
 

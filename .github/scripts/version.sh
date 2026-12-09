@@ -7,6 +7,7 @@ justfile=${2:-justfile}
 case "$image" in
   base-dev) variable=base_version ;;
   go-dev) variable=go_dev_version ;;
+  terraform-dev) variable=terraform_dev_version ;;
   rust-dev) variable=rust_dev_version ;;
   bevy-dev) variable=bevy_dev_version ;;
   *) echo "unknown image: $image" >&2; exit 1 ;;

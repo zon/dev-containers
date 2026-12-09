@@ -8,10 +8,11 @@ The images form one family. Each image starts from a small distribution base. A 
 | --- | --- | --- |
 | `ghcr.io/zon/base-dev` | Debian slim | git, gh, jq, python3, ralph, octoba |
 | `ghcr.io/zon/go-dev` | `base-dev` | Go toolchain, gopls, staticcheck, golangci-lint |
+| `ghcr.io/zon/terraform-dev` | `go-dev` | Terraform |
 | `ghcr.io/zon/rust-dev` | `base-dev` | Rust stable with rustfmt and clippy |
 | `ghcr.io/zon/bevy-dev` | `rust-dev` | Native build dependencies for Bevy, Winit, audio, and gamepad crates |
 
-`base-dev` carries the tools every workflow shares. Each language image adds one toolchain. `bevy-dev` adds native libraries that Bevy projects need.
+`base-dev` carries the tools every workflow shares. Each language image adds one toolchain. `terraform-dev` builds from `go-dev` because Terraform is written in Go. `bevy-dev` adds native libraries that Bevy projects need.
 
 ## Layout
 
@@ -20,6 +21,8 @@ containers/
   base/
     Containerfile
   go/
+    Containerfile
+  terraform/
     Containerfile
   rust/
     Containerfile

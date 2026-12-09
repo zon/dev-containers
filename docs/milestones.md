@@ -13,6 +13,12 @@
 * Each language image pins its toolchain and the version of the image it builds from
 * Each language image carries its own version
 
+## Terraform Image
+
+* `terraform-dev` builds from `go-dev` and carries Terraform
+* `terraform-dev` pins the `go-dev` version it builds from
+* `terraform-dev` carries its own version
+
 ## Bevy Image
 
 * `bevy-dev` builds from `rust-dev` and carries native build dependencies for Bevy, Winit, audio, and gamepad crates

@@ -71,6 +71,16 @@ jobs:
           push: 'false'
           skip-existing: 'false'
 
+      - name: Build terraform-dev
+        uses: ./.github/actions/publish-image
+        with:
+          image: terraform-dev
+          context: containers/terraform
+          containerfile: containers/terraform/Containerfile
+          version: ${{ steps.versions.outputs.terraform }}
+          push: 'false'
+          skip-existing: 'false'
+
       - name: Build rust-dev
         uses: ./.github/actions/publish-image
         with:
@@ -95,7 +105,7 @@ jobs:
   # after its parent job has pushed, so FROM resolves against GHCR. Each image
   # is scanned and pushed as soon as it builds, and an image whose version tag
   # is already published is skipped entirely. go and rust share the base parent
-  # and run in parallel.
+  # and run in parallel; terraform waits for go.
   base:
     name: Publish base-dev
     if: github.event_name != 'pull_request' && success()
@@ -114,6 +124,16 @@ jobs:
       image: go-dev
       context: containers/go
       containerfile: containers/go/Containerfile
+
+  terraform:
+    name: Publish terraform-dev
+    needs: go
+    if: github.event_name != 'pull_request' && success()
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      image: terraform-dev
+      context: containers/terraform
+      containerfile: containers/terraform/Containerfile
 
   rust:
     name: Publish rust-dev

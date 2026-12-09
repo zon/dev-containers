@@ -15,7 +15,7 @@ tool_check_count() {
   '
 }
 
-images="base go rust bevy"
+images="base go terraform rust bevy"
 
 aggregate=$(just --dry-run --justfile "$justfile" test 2>&1)
 
@@ -26,7 +26,7 @@ for image in $images; do
 done
 
 total=$(printf '%s\n' "$aggregate" | grep -c '^podman run --rm --entrypoint /bin/sh' || true)
-[ "$total" -eq 4 ] || fail "just test runs $total tool checks, expected 4"
+[ "$total" -eq 5 ] || fail "just test runs $total tool checks, expected 5"
 
 for image in $images; do
   recipe=$(just --dry-run --justfile "$justfile" "test-$image" 2>&1)
@@ -36,10 +36,11 @@ for image in $images; do
     || fail "just test-$image checks $image-dev $count times"
 
   case "$image" in
-    base) forbidden="go rust bevy" ;;
-    go) forbidden="rust bevy" ;;
-    rust) forbidden="go bevy" ;;
-    bevy) forbidden="go" ;;
+    base) forbidden="go terraform rust bevy" ;;
+    go) forbidden="terraform rust bevy" ;;
+    terraform) forbidden="go rust bevy" ;;
+    rust) forbidden="go terraform bevy" ;;
+    bevy) forbidden="go terraform" ;;
   esac
 
   for other in $forbidden; do

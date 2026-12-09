@@ -12,6 +12,7 @@ version_variable() {
   case "$1" in
     base) echo base_version ;;
     go) echo go_dev_version ;;
+    terraform) echo terraform_dev_version ;;
     rust) echo rust_dev_version ;;
     bevy) echo bevy_dev_version ;;
   esac
@@ -21,12 +22,13 @@ version_argument() {
   case "$1" in
     base) echo BASE_VERSION ;;
     go) echo GO_DEV_VERSION ;;
+    terraform) echo TERRAFORM_DEV_VERSION ;;
     rust) echo RUST_DEV_VERSION ;;
     bevy) echo BEVY_DEV_VERSION ;;
   esac
 }
 
-images="base go rust bevy"
+images="base go terraform rust bevy"
 
 for image in $images; do
   variable=$(version_variable "$image")

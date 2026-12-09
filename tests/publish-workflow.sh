@@ -17,6 +17,7 @@ version_variable() {
   case "$1" in
     base) echo base_version ;;
     go) echo go_dev_version ;;
+    terraform) echo terraform_dev_version ;;
     rust) echo rust_dev_version ;;
     bevy) echo bevy_dev_version ;;
   esac
@@ -34,7 +35,7 @@ count_of() {
   printf '%s\n' "$2" | grep -cF -- "$1" || true
 }
 
-images="base go rust bevy"
+images="base go terraform rust bevy"
 
 for file in "$workflow" "$action" "$reusable" "$version_script" "$versions_script"; do
   [ -f "$file" ] || fail "$file does not exist"
@@ -68,16 +69,16 @@ printf '%s\n' "$verify" | grep -qF "if: github.event_name == 'pull_request'" \
 printf '%s\n' "$verify" | grep -qF 'run: .github/scripts/versions.sh >> "$GITHUB_OUTPUT"' \
   || fail "verify job does not resolve versions from the justfile"
 count=$(count_of 'uses: ./.github/actions/publish-image' "$verify")
-[ "$count" -eq 4 ] || fail "verify invokes the publish action $count times, expected 4"
+[ "$count" -eq 5 ] || fail "verify invokes the publish action $count times, expected 5"
 count=$(count_of "push: 'false'" "$verify")
-[ "$count" -eq 4 ] || fail "verify pushes $count images, expected 0"
+[ "$count" -eq 5 ] || fail "verify pushes $count images, expected 0"
 count=$(count_of "skip-existing: 'false'" "$verify")
-[ "$count" -eq 4 ] || fail "verify skips $count images, expected 0"
+[ "$count" -eq 5 ] || fail "verify skips $count images, expected 0"
 count=$(count_of 'Log in to GHCR' "$verify")
 [ "$count" -eq 0 ] || fail "verify logs in to GHCR"
 
 verify_order=$(printf '%s\n' "$verify" | awk '
-  /^[[:space:]]+image: (base|go|rust|bevy)-dev$/ {
+  /^[[:space:]]+image: (base|go|terraform|rust|bevy)-dev$/ {
     sub(/^.*image: /, "")
     sub(/-dev$/, "")
     print
@@ -129,6 +130,10 @@ fi
 block=$(job_block go)
 printf '%s\n' "$block" | grep -qF 'needs: base' \
   || fail "go publish job does not wait for base-dev"
+
+block=$(job_block terraform)
+printf '%s\n' "$block" | grep -qF 'needs: go' \
+  || fail "terraform publish job does not wait for go-dev"
 
 block=$(job_block rust)
 printf '%s\n' "$block" | grep -qF 'needs: base' \
