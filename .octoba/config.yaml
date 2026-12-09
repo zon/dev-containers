@@ -1,0 +1,14 @@
+namespace: ralph-dev-containers
+
+image: ghcr.io/zon/base-dev:1.0.0
+
+model: deepseek/deepseek-flash#high
+
+repos:
+  - uri: https://github.com/zon/dev-containers
+    workingDir: true
+
+workflows:
+  github.zon/dev-containers.push:
+    mutex: update
+    prompt: Use the update-dependency skill.

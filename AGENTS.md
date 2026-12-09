@@ -2,6 +2,8 @@
 
 Bump the version of any container whose code you change, in the same change. An unchanged version skips the publish, so the new image never ships. See [Versions](docs/design/versions.md) for the bump and [Project](docs/zpecs/project.md#version-bumps) for the levels.
 
+Point workflow and agent configs at a container version that is already published. A version the current change is still preparing does not exist when the workflow starts. Move the pin after the new version publishes.
+
 ## Zpecs
 
 * [Milestones](docs/milestones.md) - High level objectives

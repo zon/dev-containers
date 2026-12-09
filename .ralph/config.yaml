@@ -4,5 +4,8 @@ model: deepseek/deepseek-flash
 variant: high
 
 workflow:
+  image:
+    repository: ghcr.io/zon/base-dev
+    tag: "1.0.0"
   context: lab
   namespace: ralph-lab
