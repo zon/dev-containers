@@ -1,5 +1,6 @@
 rust_version := "1.100.1"
 rust_dev_version := "1.0.0"
+bevy_dev_version := "1.0.0"
 
 go_version := "1.27.5"
 go_gopls_version := "v0.24.0"
@@ -18,19 +19,20 @@ base_kubectl_version := "v1.37.4"
 base_image := "ghcr.io/zon/base-dev"
 go_image := "ghcr.io/zon/go-dev"
 rust_image := "ghcr.io/zon/rust-dev"
+bevy_image := "ghcr.io/zon/bevy-dev"
 
 # List the available recipes.
 default:
     @just --list
 
 # Build every image.
-build: build-base build-go build-rust
+build: build-base build-go build-rust build-bevy
 
 # Confirm every built image carries its tools.
-test: test-base test-go test-rust
+test: test-base test-go test-rust test-bevy
 
 # Push every local development tag to GHCR.
-push: push-base push-go push-rust
+push: push-base push-go push-rust push-bevy
 
 # Build the base development image.
 build-base:
@@ -93,3 +95,26 @@ test-rust: build-rust
 # Push the Rust development tag to GHCR.
 push-rust:
     podman push {{rust_image}}:dev
+
+# Build the Bevy development image.
+build-bevy: build-rust
+    podman build \
+      -t {{bevy_image}}:dev \
+      -t {{bevy_image}}:{{bevy_dev_version}} \
+      -f containers/bevy/Containerfile containers/bevy
+
+# Confirm the Bevy image carries its pinned toolchain and native libraries.
+test-bevy: build-bevy
+    podman run --rm --entrypoint /bin/sh {{bevy_image}}:dev -lc \
+      'rustc --version | grep -F {{rust_version}} \
+       && cargo --version | grep -F {{rust_version}} \
+       && for package in libasound2-dev libudev-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libwayland-dev; do \
+            dpkg -s "$package" >/dev/null || exit 1; \
+          done \
+       && pkg-config --exists alsa libudev x11 xcursor xi xrandr xkbcommon wayland-client'
+
+# Push the Bevy development tag to GHCR.
+push-bevy:
+    podman push {{bevy_image}}:dev
