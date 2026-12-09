@@ -78,6 +78,10 @@ jobs:
           format: table
           severity: CRITICAL
           exit-code: '1'
+          # Only fail on findings a rebuild can clear. Unfixed findings in
+          # distro packages (for example kernel headers) cannot be resolved
+          # from our side, so they must not block publishing images.
+          ignore-unfixed: true
 
       - name: Resolve go-dev metadata
         id: meta-go
@@ -111,6 +115,10 @@ jobs:
           format: table
           severity: CRITICAL
           exit-code: '1'
+          # Only fail on findings a rebuild can clear. Unfixed findings in
+          # distro packages (for example kernel headers) cannot be resolved
+          # from our side, so they must not block publishing images.
+          ignore-unfixed: true
 
       - name: Resolve rust-dev metadata
         id: meta-rust
@@ -144,6 +152,10 @@ jobs:
           format: table
           severity: CRITICAL
           exit-code: '1'
+          # Only fail on findings a rebuild can clear. Unfixed findings in
+          # distro packages (for example kernel headers) cannot be resolved
+          # from our side, so they must not block publishing images.
+          ignore-unfixed: true
 
       - name: Resolve bevy-dev metadata
         id: meta-bevy
@@ -177,6 +189,10 @@ jobs:
           format: table
           severity: CRITICAL
           exit-code: '1'
+          # Only fail on findings a rebuild can clear. Unfixed findings in
+          # distro packages (for example kernel headers) cannot be resolved
+          # from our side, so they must not block publishing images.
+          ignore-unfixed: true
 
       - name: Push images
         if: github.event_name != 'pull_request'
