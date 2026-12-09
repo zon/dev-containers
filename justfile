@@ -30,7 +30,11 @@ default:
 build: build-base build-go build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-publish test-versions test-base test-go test-rust test-bevy
+test: test-publish test-versions test-build-recipes test-base test-go test-rust test-bevy
+
+# Confirm the aggregate build recipe builds every image and each per-image recipe builds one.
+test-build-recipes:
+    tests/build-recipes.sh
 
 # Confirm a change to one image's version leaves the others unchanged.
 test-versions:
