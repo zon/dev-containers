@@ -3,7 +3,7 @@ rust_dev_version := "1.0.2"
 bevy_dev_version := "1.0.2"
 
 go_version := "1.27.5"
-go_dev_version := "1.0.3"
+go_dev_version := "1.0.4"
 go_gopls_version := "v0.24.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
@@ -12,7 +12,7 @@ go_templ_version := "v0.3.1118"
 go_govulncheck_version := "v1.10.0"
 
 terraform_version := "1.17.3"
-terraform_dev_version := "1.0.3"
+terraform_dev_version := "1.0.4"
 
 base_version := "1.0.4"
 base_git_version := "2.56.1"
