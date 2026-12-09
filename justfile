@@ -1,6 +1,12 @@
 ralph_version := "28.8.0"
 rust_version := "1.99.1"
 
+go_version := "1.27.5"
+go_gopls_version := "v0.24.0"
+go_staticcheck_version := "2026.2.2"
+go_golangci_lint_version := "2.16.0"
+
+base_version := "1.0.0"
 base_git_version := "2.56.1"
 base_gh_version := "2.106.1"
 base_ralph_version := "29.1.32"
@@ -10,6 +16,7 @@ base_argo_version := "v4.1.7"
 base_kubectl_version := "v1.37.4"
 
 base_image := "ghcr.io/zon/base-dev"
+go_image := "ghcr.io/zon/go-dev"
 rust_image := "ghcr.io/zon/ralph-rust"
 
 # List the available recipes.
@@ -17,18 +24,19 @@ default:
     @just --list
 
 # Build every image.
-build: build-base build-rust
+build: build-base build-go build-rust
 
 # Confirm every built image carries its tools.
-test: test-base test-rust
+test: test-base test-go test-rust
 
 # Push every local development tag to GHCR.
-push: push-base push-rust
+push: push-base push-go push-rust
 
 # Build the base development image.
 build-base:
     podman build \
       -t {{base_image}}:dev \
+      -t {{base_image}}:{{base_version}} \
       -f containers/base/Containerfile containers/base
 
 # Confirm the base image carries its pinned tools and Ralph runtime.
@@ -45,6 +53,24 @@ test-base: build-base
 # Push the base development tag to GHCR.
 push-base:
     podman push {{base_image}}:dev
+
+# Build the Go development image.
+build-go: build-base
+    podman build \
+      -t {{go_image}}:dev \
+      -f containers/go/Containerfile containers/go
+
+# Confirm the Go image carries its pinned toolchain and tools.
+test-go: build-go
+    podman run --rm --entrypoint /bin/sh {{go_image}}:dev -lc \
+      'go version | grep -F {{go_version}} \
+       && gopls version | grep -F {{go_gopls_version}} \
+       && staticcheck --version | grep -F {{go_staticcheck_version}} \
+       && golangci-lint version | grep -F {{go_golangci_lint_version}}'
+
+# Push the Go development tag to GHCR.
+push-go:
+    podman push {{go_image}}:dev
 
 # Build the Rust Ralph image.
 build-rust:
