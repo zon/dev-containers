@@ -30,7 +30,7 @@ default:
 build: build-base build-go build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-publish test-versions test-build-recipes test-test-recipes test-base test-go test-rust test-bevy
+test: test-publish test-ralph-image test-versions test-build-recipes test-test-recipes test-base test-go test-rust test-bevy
 
 # Confirm the aggregate build recipe builds every image and each per-image recipe builds one.
 test-build-recipes:
@@ -47,6 +47,10 @@ test-versions:
 # Confirm the publish workflow builds every image and only pushes off pull requests.
 test-publish:
     tests/publish-workflow.sh
+
+# Confirm the old Ralph Rust image is removed and no image builds from Ralph.
+test-ralph-image:
+    tests/ralph-image.sh
 
 # Push every local development tag to GHCR.
 push: push-base push-go push-rust push-bevy
