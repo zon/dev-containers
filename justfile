@@ -1,20 +1,50 @@
 ralph_version := "28.8.0"
 rust_version := "1.99.1"
 
+base_git_version := "2.56.1"
+base_gh_version := "2.106.1"
+base_ralph_version := "29.1.32"
+base_octoba_version := "1.0.0-d51"
+base_opencode_version := "2.5.0"
+base_argo_version := "v4.1.7"
+base_kubectl_version := "v1.37.4"
+
+base_image := "ghcr.io/zon/base-dev"
 rust_image := "ghcr.io/zon/ralph-rust"
 
 # List the available recipes.
 default:
     @just --list
 
-# Build every Ralph image.
-build: build-rust
+# Build every image.
+build: build-base build-rust
 
-# Confirm every built image carries its toolchain.
-test: test-rust
+# Confirm every built image carries its tools.
+test: test-base test-rust
 
 # Push every local development tag to GHCR.
-push: push-rust
+push: push-base push-rust
+
+# Build the base development image.
+build-base:
+    podman build \
+      -t {{base_image}}:dev \
+      -f containers/base/Containerfile containers/base
+
+# Confirm the base image carries its pinned tools and Ralph runtime.
+test-base: build-base
+    podman run --rm --entrypoint /bin/sh {{base_image}}:dev -lc \
+      'git --version | grep -F {{base_git_version}} \
+       && gh --version | grep -F {{base_gh_version}} \
+       && ralph --version | grep -F {{base_ralph_version}} \
+       && octoba --version | grep -F {{base_octoba_version}} \
+       && opencode --version | grep -F {{base_opencode_version}} \
+       && argo version | grep -F {{base_argo_version}} \
+       && kubectl version --client | grep -F {{base_kubectl_version}}'
+
+# Push the base development tag to GHCR.
+push-base:
+    podman push {{base_image}}:dev
 
 # Build the Rust Ralph image.
 build-rust:
