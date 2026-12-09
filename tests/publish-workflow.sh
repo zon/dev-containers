@@ -66,6 +66,11 @@ grep -qF 'type=raw,value=${{ matrix.version }},enable={{is_default_branch}}' "$w
 grep -qF 'type=raw,value=latest,enable={{is_default_branch}}' "$workflow" \
   || fail "does not tag latest"
 
+grep -qF 'org.opencontainers.image.revision=${{ github.sha }}' "$workflow" \
+  || fail "does not record the source commit in the revision label"
+grep -qF 'labels: ${{ steps.meta.outputs.labels }}' "$workflow" \
+  || fail "does not apply the resolved labels to the image"
+
 grep -qF 'ralph-rust' "$workflow" && fail "still builds ralph-rust"
 
 echo "publish workflow checks passed"

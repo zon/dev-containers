@@ -66,6 +66,8 @@ jobs:
             type=raw,value=${{ matrix.version }},enable={{is_default_branch}}
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short,prefix=sha-
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
 
       - name: Build
         uses: docker/build-push-action@v7
