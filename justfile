@@ -1,21 +1,26 @@
 rust_version := "1.100.1"
-rust_dev_version := "1.0.1"
-bevy_dev_version := "1.0.1"
+rust_dev_version := "1.0.2"
+bevy_dev_version := "1.0.2"
 
 go_version := "1.27.5"
-go_dev_version := "1.0.1"
+go_dev_version := "1.0.2"
 go_gopls_version := "v0.24.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
+go_air_version := "v1.67.4"
+go_templ_version := "v0.3.1118"
+go_govulncheck_version := "v1.10.0"
 
 terraform_version := "1.17.3"
-terraform_dev_version := "1.0.1"
+terraform_dev_version := "1.0.2"
 
-base_version := "1.0.3"
+base_version := "1.0.4"
 base_git_version := "2.56.1"
 base_gh_version := "2.106.1"
 base_ralph_version := "29.1.32"
 base_octoba_version := "1.0.0-d52"
+base_zpecs_version := "0.16.0"
+base_ocr_version := "1.14.10"
 base_opencode_version := "2.5.1"
 base_argo_version := "v4.1.7"
 base_kubectl_version := "v1.37.4"
@@ -78,6 +83,8 @@ test-base: build-base
        && python3 --version \
        && ralph --version | grep -F {{base_ralph_version}} \
        && octoba --version | grep -F {{base_octoba_version}} \
+       && zpecs --version | grep -F {{base_zpecs_version}} \
+       && ocr --version | grep -F {{base_ocr_version}} \
        && opencode --version | grep -F {{base_opencode_version}} \
        && argo version | grep -F {{base_argo_version}} \
        && kubectl version --client | grep -F {{base_kubectl_version}}'
@@ -99,11 +106,14 @@ test-go: build-go
     podman image exists {{go_image}}:{{go_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{go_image}}:dev)" = "{{go_dev_version}}"
     grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
-    podman run --rm --entrypoint /bin/sh {{go_image}}:dev -lc \
+    podman run --rm --entrypoint /bin/sh {{go_image}}:dev -c \
       'go version | grep -F {{go_version}} \
        && gopls version | grep -F {{go_gopls_version}} \
        && staticcheck --version | grep -F {{go_staticcheck_version}} \
-       && golangci-lint version | grep -F {{go_golangci_lint_version}}'
+       && golangci-lint version | grep -F {{go_golangci_lint_version}} \
+       && command -v air \
+       && templ version | grep -F {{go_templ_version}} \
+       && govulncheck -version'
 
 # Push the Go development tag to GHCR.
 push-go:

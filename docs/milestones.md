@@ -3,12 +3,12 @@
 ## Base Image
 
 * `base-dev` builds from a small distribution base
-* `base-dev` carries git, gh, ralph, and octoba, each pinned
+* `base-dev` carries git, gh, jq, python3, ralph, octoba, zpecs, and ocr, each pinned
 * `base-dev` carries its own version
 
 ## Language Images
 
-* `go-dev` builds from `base-dev` and carries the Go toolchain with common Go tools
+* `go-dev` builds from `base-dev` and carries the Go toolchain with gopls, staticcheck, golangci-lint, air, templ, and govulncheck
 * `rust-dev` builds from `base-dev` and carries the Rust toolchain with common Rust tools
 * Each language image pins its toolchain and the version of the image it builds from
 * Each language image carries its own version
