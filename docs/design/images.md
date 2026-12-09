@@ -6,7 +6,7 @@ The images form one family. Each image starts from a small distribution base. A 
 
 | Image | Parent | Contents |
 | --- | --- | --- |
-| `ghcr.io/zon/base-dev` | Debian slim | git, gh, ralph, octoba |
+| `ghcr.io/zon/base-dev` | Debian slim | git, gh, jq, python3, ralph, octoba |
 | `ghcr.io/zon/go-dev` | `base-dev` | Go toolchain, gopls, staticcheck, golangci-lint |
 | `ghcr.io/zon/rust-dev` | `base-dev` | Rust stable with rustfmt and clippy |
 | `ghcr.io/zon/bevy-dev` | `rust-dev` | Native build dependencies for Bevy, Winit, audio, and gamepad crates |

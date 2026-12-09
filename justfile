@@ -70,6 +70,8 @@ test-base: build-base
     podman run --rm --entrypoint /bin/sh {{base_image}}:dev -lc \
       'git --version | grep -F {{base_git_version}} \
        && gh --version | grep -F {{base_gh_version}} \
+       && jq --version \
+       && python3 --version \
        && ralph --version | grep -F {{base_ralph_version}} \
        && octoba --version | grep -F {{base_octoba_version}} \
        && opencode --version | grep -F {{base_opencode_version}} \
