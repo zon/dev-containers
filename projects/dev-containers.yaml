@@ -1,0 +1,14 @@
+- base-dev builds from a pinned Debian slim parent and carries pinned git, gh, ralph, octoba, and the runtime Ralph needs
+- go-dev builds from a pinned base-dev and carries a pinned Go toolchain with gopls, staticcheck, and golangci-lint
+- rust-dev builds from a pinned base-dev and carries pinned Rust stable with rustfmt and clippy, and no Bevy native libraries
+- bevy-dev builds from a pinned rust-dev and carries native build dependencies for Bevy, Winit, audio, and gamepad crates
+- Each image carries its own version, starts at 1.0.0, and pins the versions of its tools and, when derived, its parent image
+- A change to one image's version leaves every other image's version unchanged
+- "`just build` builds every image, and `just build-<image>` builds one image"
+- "`just test` checks that every image carries its tools, and `just test-<image>` checks one image"
+- The publish workflow builds every image on pull requests and pushes linux/amd64 images on main and manual dispatch
+- The publish workflow tags each image with its own version and `latest`
+- The publish workflow records each image's source commit in its `org.opencontainers.image.revision` label
+- A pull request that changes a parent image and a child image builds both without a published parent version
+- The publish workflow scans every image with Trivy and fails on a critical finding
+- The ralph-rust image is removed and no image builds from the Ralph image
