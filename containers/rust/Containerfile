@@ -1,41 +1,38 @@
-ARG RALPH_VERSION=28.8.0
-ARG RUST_VERSION=1.99.1
+# Pin every stage to linux/amd64. The Rust toolchain and rustup-init are amd64
+# builds, so a host-architecture build on an arm64 machine would otherwise
+# embed amd64 tools and fail at runtime.
+FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.0
 
-FROM ghcr.io/zon/ralph:${RALPH_VERSION}
+ARG RUST_DEV_VERSION=1.0.0
+ARG RUST_VERSION=1.100.1
+ARG RUSTUP_VERSION=1.29.3
+ARG RUSTUP_INIT_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
 
-ARG RALPH_VERSION
-ARG RUST_VERSION
+LABEL org.opencontainers.image.title="rust-dev" \
+      org.opencontainers.image.description="Rust development tools for CI/CD pipelines and coding agents" \
+      org.opencontainers.image.source="https://github.com/zon/dev-containers" \
+      org.opencontainers.image.version="${RUST_DEV_VERSION}"
 
-LABEL org.opencontainers.image.title="Ralph Rust" \
-      org.opencontainers.image.description="Ralph executor with the Rust toolchain" \
-      org.opencontainers.image.source="https://github.com/zon/ralph-containers" \
-      org.opencontainers.image.version="ralph-${RALPH_VERSION}-rust-${RUST_VERSION}"
-
-# Native headers and their runtime libraries for common Rust game, windowing,
-# audio, and database crates. The base image carries no browser or desktop
-# libraries, so each dependency is installed here.
+# General Rust build tools. Bevy, Winit, audio, and gamepad native libraries
+# belong to bevy-dev.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential \
       pkg-config \
       libssl-dev \
-      libasound2-dev \
-      libudev-dev \
-      libx11-dev \
-      libxcursor-dev \
-      libxi-dev \
-      libxrandr-dev \
-      libxkbcommon-dev \
-      libwayland-dev \
  && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:${PATH}
 
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-      | sh -s -- -y --no-modify-path --profile default --default-toolchain "${RUST_VERSION}" \
- && rustup component add rustfmt clippy
+RUN curl -fsSL "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/x86_64-unknown-linux-gnu/rustup-init" -o /tmp/rustup-init \
+ && echo "${RUSTUP_INIT_SHA256}  /tmp/rustup-init" | sha256sum -c - \
+ && chmod 0755 /tmp/rustup-init \
+ && /tmp/rustup-init -y --no-modify-path --profile minimal --default-toolchain "${RUST_VERSION}" \
+ && rm /tmp/rustup-init
+
+RUN rustup component add rustfmt clippy
 
 WORKDIR /workspace
 

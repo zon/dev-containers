@@ -1,0 +1,30 @@
+# Pin the stage to linux/amd64. The parent carries an amd64 Rust toolchain, so
+# a host-architecture build on an arm64 machine would otherwise embed amd64
+# tools and fail at runtime.
+FROM --platform=linux/amd64 ghcr.io/zon/rust-dev:1.0.0
+
+ARG BEVY_DEV_VERSION=1.0.0
+
+LABEL org.opencontainers.image.title="bevy-dev" \
+      org.opencontainers.image.description="Bevy development tools for CI/CD pipelines and coding agents" \
+      org.opencontainers.image.source="https://github.com/zon/dev-containers" \
+      org.opencontainers.image.version="${BEVY_DEV_VERSION}"
+
+# Native headers and runtime libraries for Bevy, Winit, audio, and gamepad
+# crates.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libasound2-dev \
+      libudev-dev \
+      libx11-dev \
+      libxcursor-dev \
+      libxi-dev \
+      libxrandr-dev \
+      libxkbcommon-dev \
+      libxkbcommon-x11-0 \
+      libwayland-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+
+CMD ["/bin/sh"]

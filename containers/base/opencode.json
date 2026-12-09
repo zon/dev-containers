@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "update": "disable",
+  "websearch": {
+    "provider": "random"
+  },
+  "experimental": {
+    "subagent_depth": 3
+  },
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" }
+  ]
+}

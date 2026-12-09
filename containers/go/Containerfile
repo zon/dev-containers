@@ -1,0 +1,44 @@
+# Pin every stage to linux/amd64. The Go toolchain and its tools are amd64
+# builds, so a host-architecture build on an arm64 machine would otherwise
+# embed amd64 tools and fail at runtime.
+FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS go-tools
+
+ARG GOPLS_VERSION=v0.24.0
+
+ENV CGO_ENABLED=0
+RUN GOBIN=/out go install golang.org/x/tools/gopls@${GOPLS_VERSION}
+
+FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.0
+
+ARG GO_DEV_VERSION=1.0.0
+ARG STATICCHECK_VERSION=2026.2.2
+ARG STATICCHECK_SHA256=14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c
+ARG GOLANGCI_LINT_VERSION=v2.16.0
+ARG GOLANGCI_LINT_SHA256=9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
+
+LABEL org.opencontainers.image.title="go-dev" \
+      org.opencontainers.image.description="Go development tools for CI/CD pipelines and coding agents" \
+      org.opencontainers.image.source="https://github.com/zon/dev-containers" \
+      org.opencontainers.image.version="${GO_DEV_VERSION}"
+
+COPY --from=go-tools /usr/local/go /usr/local/go
+COPY --from=go-tools /out/gopls /usr/local/bin/gopls
+
+RUN curl -fsSL "https://github.com/dominikh/go-tools/releases/download/${STATICCHECK_VERSION}/staticcheck_linux_amd64.tar.gz" -o /tmp/staticcheck.tar.gz \
+ && echo "${STATICCHECK_SHA256}  /tmp/staticcheck.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/staticcheck.tar.gz -C /tmp \
+ && install -m 0755 /tmp/staticcheck/staticcheck /usr/local/bin/staticcheck \
+ && rm -rf /tmp/staticcheck /tmp/staticcheck.tar.gz
+
+RUN curl -fsSL "https://github.com/golangci/golangci-lint/releases/download/${GOLANGCI_LINT_VERSION}/golangci-lint-${GOLANGCI_LINT_VERSION#v}-linux-amd64.tar.gz" -o /tmp/golangci-lint.tar.gz \
+ && echo "${GOLANGCI_LINT_SHA256}  /tmp/golangci-lint.tar.gz" | sha256sum -c - \
+ && tar -xzf /tmp/golangci-lint.tar.gz -C /tmp \
+ && install -m 0755 "/tmp/golangci-lint-${GOLANGCI_LINT_VERSION#v}-linux-amd64/golangci-lint" /usr/local/bin/golangci-lint \
+ && rm -rf "/tmp/golangci-lint-${GOLANGCI_LINT_VERSION#v}-linux-amd64" /tmp/golangci-lint.tar.gz
+
+ENV GOROOT=/usr/local/go \
+    PATH=/usr/local/go/bin:${PATH}
+
+WORKDIR /workspace
+
+CMD ["/bin/sh"]

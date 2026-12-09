@@ -1,34 +1,157 @@
-ralph_version := "28.8.0"
-rust_version := "1.99.1"
+rust_version := "1.100.1"
+rust_dev_version := "1.0.0"
+bevy_dev_version := "1.0.0"
 
-rust_image := "ghcr.io/zon/ralph-rust"
+go_version := "1.27.5"
+go_dev_version := "1.0.0"
+go_gopls_version := "v0.24.0"
+go_staticcheck_version := "2026.2.2"
+go_golangci_lint_version := "2.16.0"
+
+base_version := "1.0.0"
+base_git_version := "2.56.1"
+base_gh_version := "2.106.1"
+base_ralph_version := "29.1.32"
+base_octoba_version := "1.0.0-d51"
+base_opencode_version := "2.5.0"
+base_argo_version := "v4.1.7"
+base_kubectl_version := "v1.37.4"
+
+base_image := "ghcr.io/zon/base-dev"
+go_image := "ghcr.io/zon/go-dev"
+rust_image := "ghcr.io/zon/rust-dev"
+bevy_image := "ghcr.io/zon/bevy-dev"
 
 # List the available recipes.
 default:
     @just --list
 
-# Build every Ralph image.
-build: build-rust
+# Build every image.
+build: build-base build-go build-rust build-bevy
 
-# Confirm every built image carries its toolchain.
-test: test-rust
+# Confirm every built image carries its version and tools.
+test: test-publish test-ralph-image test-versions test-build-recipes test-test-recipes test-base test-go test-rust test-bevy
+
+# Confirm the aggregate build recipe builds every image and each per-image recipe builds one.
+test-build-recipes:
+    tests/build-recipes.sh
+
+# Confirm the aggregate test recipe checks every image and each per-image recipe checks one.
+test-test-recipes:
+    tests/test-recipes.sh
+
+# Confirm a change to one image's version leaves the others unchanged.
+test-versions:
+    tests/version-independence.sh
+
+# Confirm the publish workflow builds every image and only pushes off pull requests.
+test-publish:
+    tests/publish-workflow.sh
+
+# Confirm the old Ralph Rust image is removed and no image builds from Ralph.
+test-ralph-image:
+    tests/ralph-image.sh
 
 # Push every local development tag to GHCR.
-push: push-rust
+push: push-base push-go push-rust push-bevy
 
-# Build the Rust Ralph image.
-build-rust:
+# Build the base development image.
+build-base:
     podman build \
-      --build-arg RALPH_VERSION={{ralph_version}} \
-      --build-arg RUST_VERSION={{rust_version}} \
+      --build-arg BASE_VERSION={{base_version}} \
+      -t {{base_image}}:dev \
+      -t {{base_image}}:{{base_version}} \
+      -f containers/base/Containerfile containers/base
+
+# Confirm the base image carries its version, pinned tools, and Ralph runtime.
+test-base: build-base
+    podman image exists {{base_image}}:{{base_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{base_image}}:dev)" = "{{base_version}}"
+    podman run --rm --entrypoint /bin/sh {{base_image}}:dev -lc \
+      'git --version | grep -F {{base_git_version}} \
+       && gh --version | grep -F {{base_gh_version}} \
+       && ralph --version | grep -F {{base_ralph_version}} \
+       && octoba --version | grep -F {{base_octoba_version}} \
+       && opencode --version | grep -F {{base_opencode_version}} \
+       && argo version | grep -F {{base_argo_version}} \
+       && kubectl version --client | grep -F {{base_kubectl_version}}'
+
+# Push the base development tag to GHCR.
+push-base:
+    podman push {{base_image}}:dev
+
+# Build the Go development image.
+build-go: build-base
+    podman build \
+      --build-arg GO_DEV_VERSION={{go_dev_version}} \
+      -t {{go_image}}:dev \
+      -t {{go_image}}:{{go_dev_version}} \
+      -f containers/go/Containerfile containers/go
+
+# Confirm the Go image carries its version, pinned parent, toolchain, and tools.
+test-go: build-go
+    podman image exists {{go_image}}:{{go_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{go_image}}:dev)" = "{{go_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
+    podman run --rm --entrypoint /bin/sh {{go_image}}:dev -lc \
+      'go version | grep -F {{go_version}} \
+       && gopls version | grep -F {{go_gopls_version}} \
+       && staticcheck --version | grep -F {{go_staticcheck_version}} \
+       && golangci-lint version | grep -F {{go_golangci_lint_version}}'
+
+# Push the Go development tag to GHCR.
+push-go:
+    podman push {{go_image}}:dev
+
+# Build the Rust development image.
+build-rust: build-base
+    podman build \
+      --build-arg RUST_DEV_VERSION={{rust_dev_version}} \
       -t {{rust_image}}:dev \
+      -t {{rust_image}}:{{rust_dev_version}} \
       -f containers/rust/Containerfile containers/rust
 
-# Confirm the Rust image carries the Rust toolchain.
+# Confirm the Rust image carries its version, pinned parent, toolchain, and no Bevy native libraries.
 test-rust: build-rust
+    podman image exists {{rust_image}}:{{rust_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{rust_image}}:dev)" = "{{rust_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/rust/Containerfile
     podman run --rm --entrypoint /bin/sh {{rust_image}}:dev -lc \
-      'rustc --version && cargo --version && rustfmt --version && cargo clippy --version'
+      'rustc --version | grep -F {{rust_version}} \
+       && cargo --version | grep -F {{rust_version}} \
+       && rustfmt --version | grep -F rustfmt \
+       && cargo clippy --version | grep -F clippy \
+       && ! dpkg -s libasound2-dev libudev-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libxkbcommon-dev libwayland-dev 2>/dev/null \
+          | grep -q "^Status: install ok installed"'
 
 # Push the Rust development tag to GHCR.
 push-rust:
     podman push {{rust_image}}:dev
+
+# Build the Bevy development image.
+build-bevy: build-rust
+    podman build \
+      --build-arg BEVY_DEV_VERSION={{bevy_dev_version}} \
+      -t {{bevy_image}}:dev \
+      -t {{bevy_image}}:{{bevy_dev_version}} \
+      -f containers/bevy/Containerfile containers/bevy
+
+# Confirm the Bevy image carries its version, pinned parent, toolchain, and native libraries.
+test-bevy: build-bevy
+    podman image exists {{bevy_image}}:{{bevy_dev_version}}
+    test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{bevy_image}}:dev)" = "{{bevy_dev_version}}"
+    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/rust-dev:{{rust_dev_version}}' containers/bevy/Containerfile
+    podman run --rm --entrypoint /bin/sh {{bevy_image}}:dev -lc \
+      'rustc --version | grep -F {{rust_version}} \
+       && cargo --version | grep -F {{rust_version}} \
+       && for package in libasound2-dev libudev-dev libx11-dev libxcursor-dev \
+            libxi-dev libxrandr-dev libxkbcommon-dev libxkbcommon-x11-0 \
+            libwayland-dev; do \
+            dpkg -s "$package" >/dev/null || exit 1; \
+          done \
+       && pkg-config --exists alsa libudev x11 xcursor xi xrandr xkbcommon wayland-client'
+
+# Push the Bevy development tag to GHCR.
+push-bevy:
+    podman push {{bevy_image}}:dev
