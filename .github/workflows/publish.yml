@@ -6,10 +6,16 @@ on:
       - main
     paths:
       - "containers/**"
+      - ".github/actions/publish-image/**"
+      - ".github/scripts/**"
+      - ".github/workflows/publish-image.yml"
       - ".github/workflows/publish.yml"
   pull_request:
     paths:
       - "containers/**"
+      - ".github/actions/publish-image/**"
+      - ".github/scripts/**"
+      - ".github/workflows/publish-image.yml"
       - ".github/workflows/publish.yml"
   workflow_dispatch:
 
@@ -17,19 +23,26 @@ permissions:
   contents: read
   packages: write
 
-jobs:
-  publish:
-    name: Publish images
-    runs-on: ubuntu-latest
-    env:
-      BASE_VERSION: "1.0.0"
-      GO_DEV_VERSION: "1.0.0"
-      RUST_DEV_VERSION: "1.0.0"
-      BEVY_DEV_VERSION: "1.0.0"
+# Serialize publishing runs so two pushes do not race the published-tag check.
+# Pull request runs use their own ref and are not blocked by a main run.
+concurrency:
+  group: publish-containers-${{ github.ref }}
+  cancel-in-progress: false
 
+jobs:
+  # A pull request cannot push, so children resolve their parent from the image
+  # store of this one job. Build and scan every image, but publish nothing.
+  verify:
+    name: Verify images
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
+
+      - name: Resolve image versions
+        id: versions
+        run: .github/scripts/versions.sh >> "$GITHUB_OUTPUT"
 
       # The docker driver shares the daemon's image store, so each child image
       # resolves the parent built earlier in this job instead of a published tag.
@@ -38,171 +51,86 @@ jobs:
         with:
           driver: docker
 
-      - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Resolve base-dev metadata
-        id: meta-base
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/base-dev
-          tags: |
-            type=raw,value=${{ env.BASE_VERSION }},enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short,prefix=sha-
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-
       - name: Build base-dev
-        uses: docker/build-push-action@v7
+        uses: ./.github/actions/publish-image
         with:
+          image: base-dev
           context: containers/base
-          file: containers/base/Containerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: |
-            ${{ steps.meta-base.outputs.tags }}
-            ghcr.io/${{ github.repository_owner }}/base-dev:${{ env.BASE_VERSION }}
-          labels: ${{ steps.meta-base.outputs.labels }}
-
-      - name: Scan base-dev with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta-base.outputs.json).tags[0] }}
-          format: table
-          severity: CRITICAL
-          exit-code: '1'
-          # Only fail on findings a rebuild can clear. Unfixed findings in
-          # distro packages (for example kernel headers) cannot be resolved
-          # from our side, so they must not block publishing images.
-          ignore-unfixed: true
-
-      - name: Resolve go-dev metadata
-        id: meta-go
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/go-dev
-          tags: |
-            type=raw,value=${{ env.GO_DEV_VERSION }},enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short,prefix=sha-
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
+          containerfile: containers/base/Containerfile
+          version: ${{ steps.versions.outputs.base }}
+          push: 'false'
+          skip-existing: 'false'
 
       - name: Build go-dev
-        uses: docker/build-push-action@v7
+        uses: ./.github/actions/publish-image
         with:
+          image: go-dev
           context: containers/go
-          file: containers/go/Containerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: |
-            ${{ steps.meta-go.outputs.tags }}
-            ghcr.io/${{ github.repository_owner }}/go-dev:${{ env.GO_DEV_VERSION }}
-          labels: ${{ steps.meta-go.outputs.labels }}
-
-      - name: Scan go-dev with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta-go.outputs.json).tags[0] }}
-          format: table
-          severity: CRITICAL
-          exit-code: '1'
-          # Only fail on findings a rebuild can clear. Unfixed findings in
-          # distro packages (for example kernel headers) cannot be resolved
-          # from our side, so they must not block publishing images.
-          ignore-unfixed: true
-
-      - name: Resolve rust-dev metadata
-        id: meta-rust
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/rust-dev
-          tags: |
-            type=raw,value=${{ env.RUST_DEV_VERSION }},enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short,prefix=sha-
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
+          containerfile: containers/go/Containerfile
+          version: ${{ steps.versions.outputs.go }}
+          push: 'false'
+          skip-existing: 'false'
 
       - name: Build rust-dev
-        uses: docker/build-push-action@v7
+        uses: ./.github/actions/publish-image
         with:
+          image: rust-dev
           context: containers/rust
-          file: containers/rust/Containerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: |
-            ${{ steps.meta-rust.outputs.tags }}
-            ghcr.io/${{ github.repository_owner }}/rust-dev:${{ env.RUST_DEV_VERSION }}
-          labels: ${{ steps.meta-rust.outputs.labels }}
-
-      - name: Scan rust-dev with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta-rust.outputs.json).tags[0] }}
-          format: table
-          severity: CRITICAL
-          exit-code: '1'
-          # Only fail on findings a rebuild can clear. Unfixed findings in
-          # distro packages (for example kernel headers) cannot be resolved
-          # from our side, so they must not block publishing images.
-          ignore-unfixed: true
-
-      - name: Resolve bevy-dev metadata
-        id: meta-bevy
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/bevy-dev
-          tags: |
-            type=raw,value=${{ env.BEVY_DEV_VERSION }},enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short,prefix=sha-
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
+          containerfile: containers/rust/Containerfile
+          version: ${{ steps.versions.outputs.rust }}
+          push: 'false'
+          skip-existing: 'false'
 
       - name: Build bevy-dev
-        uses: docker/build-push-action@v7
+        uses: ./.github/actions/publish-image
         with:
+          image: bevy-dev
           context: containers/bevy
-          file: containers/bevy/Containerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: |
-            ${{ steps.meta-bevy.outputs.tags }}
-            ghcr.io/${{ github.repository_owner }}/bevy-dev:${{ env.BEVY_DEV_VERSION }}
-          labels: ${{ steps.meta-bevy.outputs.labels }}
+          containerfile: containers/bevy/Containerfile
+          version: ${{ steps.versions.outputs.bevy }}
+          push: 'false'
+          skip-existing: 'false'
 
-      - name: Scan bevy-dev with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: ${{ fromJSON(steps.meta-bevy.outputs.json).tags[0] }}
-          format: table
-          severity: CRITICAL
-          exit-code: '1'
-          # Only fail on findings a rebuild can clear. Unfixed findings in
-          # distro packages (for example kernel headers) cannot be resolved
-          # from our side, so they must not block publishing images.
-          ignore-unfixed: true
+  # Publishing runs build each image on its own runner. A child job starts only
+  # after its parent job has pushed, so FROM resolves against GHCR. Each image
+  # is scanned and pushed as soon as it builds, and an image whose version tag
+  # is already published is skipped entirely. go and rust share the base parent
+  # and run in parallel.
+  base:
+    name: Publish base-dev
+    if: github.event_name != 'pull_request' && success()
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      image: base-dev
+      context: containers/base
+      containerfile: containers/base/Containerfile
 
-      - name: Push images
-        if: github.event_name != 'pull_request'
-        env:
-          BASE_TAGS: ${{ steps.meta-base.outputs.tags }}
-          GO_TAGS: ${{ steps.meta-go.outputs.tags }}
-          RUST_TAGS: ${{ steps.meta-rust.outputs.tags }}
-          BEVY_TAGS: ${{ steps.meta-bevy.outputs.tags }}
-        run: |
-          printf '%s\n' "$BASE_TAGS" "$GO_TAGS" "$RUST_TAGS" "$BEVY_TAGS" |
-            while IFS= read -r tag; do
-              [ -n "$tag" ] && docker push "$tag"
-            done
+  go:
+    name: Publish go-dev
+    needs: base
+    if: github.event_name != 'pull_request' && success()
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      image: go-dev
+      context: containers/go
+      containerfile: containers/go/Containerfile
+
+  rust:
+    name: Publish rust-dev
+    needs: base
+    if: github.event_name != 'pull_request' && success()
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      image: rust-dev
+      context: containers/rust
+      containerfile: containers/rust/Containerfile
+
+  bevy:
+    name: Publish bevy-dev
+    needs: rust
+    if: github.event_name != 'pull_request' && success()
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      image: bevy-dev
+      context: containers/bevy
+      containerfile: containers/bevy/Containerfile

@@ -1,0 +1,91 @@
+name: Publish image
+description: Build, scan, and optionally publish one development image.
+
+inputs:
+  image:
+    description: Image name, for example base-dev.
+    required: true
+  context:
+    description: Build context.
+    required: true
+  containerfile:
+    description: Path to the Containerfile.
+    required: true
+  version:
+    description: Version tag for the image.
+    required: true
+  push:
+    description: Push the image after scanning.
+    required: true
+  skip-existing:
+    description: Skip when the version tag is already published.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Check whether ${{ inputs.image }} is published
+      id: exists
+      # A manual dispatch from another branch only publishes a sha tag, so only
+      # treat the version tag as authoritative on the default branch.
+      if: inputs.skip-existing == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      shell: bash
+      run: |
+        if docker manifest inspect "ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}:${{ inputs.version }}" >/dev/null 2>&1; then
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Resolve ${{ inputs.image }} metadata
+      id: meta
+      if: steps.exists.outputs.exists != 'true'
+      uses: docker/metadata-action@v6
+      with:
+        images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
+        tags: |
+          type=raw,value=${{ inputs.version }},enable={{is_default_branch}}
+          type=raw,value=latest,enable={{is_default_branch}}
+          type=sha,format=short,prefix=sha-
+        labels: |
+          org.opencontainers.image.revision=${{ github.sha }}
+
+    - name: Build ${{ inputs.image }}
+      if: steps.exists.outputs.exists != 'true'
+      uses: docker/build-push-action@v7
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.containerfile }}
+        platforms: linux/amd64
+        load: true
+        push: false
+        # The version tag is always local so a child image can resolve its
+        # parent on a pull request. Only metadata tags are pushed.
+        tags: |
+          ${{ steps.meta.outputs.tags }}
+          ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}:${{ inputs.version }}
+        labels: ${{ steps.meta.outputs.labels }}
+
+    - name: Scan ${{ inputs.image }} with Trivy
+      if: steps.exists.outputs.exists != 'true'
+      uses: aquasecurity/trivy-action@v0.36.0
+      with:
+        image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        format: table
+        severity: CRITICAL
+        exit-code: '1'
+        # Only fail on findings a rebuild can clear. Unfixed findings in
+        # distro packages (for example kernel headers) cannot be resolved
+        # from our side, so they must not block publishing images.
+        ignore-unfixed: true
+
+    - name: Push ${{ inputs.image }}
+      if: inputs.push == 'true' && steps.exists.outputs.exists != 'true'
+      shell: bash
+      env:
+        TAGS: ${{ steps.meta.outputs.tags }}
+      run: |
+        printf '%s\n' "$TAGS" | while IFS= read -r tag; do
+          [ -n "$tag" ] && docker push "$tag"
+        done

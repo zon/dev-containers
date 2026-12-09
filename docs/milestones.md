@@ -21,5 +21,6 @@
 
 ## Publishing
 
-* The publish workflow builds, scans, and pushes every image
+* The publish workflow builds, scans, and pushes each image after its parent
+* An image whose version is already published is skipped
 * Each image publishes with its own version tags
