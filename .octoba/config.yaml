@@ -1,6 +1,6 @@
 namespace: ralph-dev-containers
 
-image: ghcr.io/zon/base-dev:1.0.0
+image: ghcr.io/zon/base-dev:1.0.3
 
 model: deepseek/deepseek-flash#high
 
