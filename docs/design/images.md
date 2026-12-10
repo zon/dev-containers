@@ -8,7 +8,7 @@ The images form one family. Each image starts from a small distribution base. A 
 | --- | --- | --- |
 | `ghcr.io/zon/base-dev` | Debian slim | git, gh, jq, python3, ralph, octoba, zpecs, ocr |
 | `ghcr.io/zon/go-dev` | `base-dev` | Go toolchain, gopls, staticcheck, golangci-lint, air, templ, govulncheck |
-| `ghcr.io/zon/terraform-dev` | `go-dev` | Terraform |
+| `ghcr.io/zon/terraform-dev` | `go-dev` | Terraform, Helm, psql |
 | `ghcr.io/zon/rust-dev` | `base-dev` | Rust stable with rustfmt and clippy |
 | `ghcr.io/zon/bevy-dev` | `rust-dev` | Native build dependencies for Bevy, Winit, audio, and gamepad crates |
 

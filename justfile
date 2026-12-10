@@ -12,7 +12,8 @@ go_templ_version := "v0.3.1118"
 go_govulncheck_version := "v1.10.0"
 
 terraform_version := "1.17.3"
-terraform_dev_version := "1.0.5"
+helm_version := "v4.3.3"
+terraform_dev_version := "1.1.1"
 
 base_version := "1.0.5"
 base_git_version := "2.56.1"
@@ -127,13 +128,15 @@ build-terraform: build-go
       -t {{terraform_image}}:{{terraform_dev_version}} \
       -f containers/terraform/Containerfile containers/terraform
 
-# Confirm the Terraform image carries its version, pinned parent, and tool.
+# Confirm the Terraform image carries its version, pinned parent, and tools.
 test-terraform: build-terraform
     podman image exists {{terraform_image}}:{{terraform_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{terraform_image}}:dev)" = "{{terraform_dev_version}}"
     grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/go-dev:{{go_dev_version}}' containers/terraform/Containerfile
     podman run --rm --entrypoint /bin/sh {{terraform_image}}:dev -lc \
-      'terraform version | grep -F {{terraform_version}}'
+      'terraform version | grep -F {{terraform_version}} \
+       && helm version | grep -F {{helm_version}} \
+       && psql --version | grep -F psql'
 
 # Push the Terraform development tag to GHCR.
 push-terraform:
