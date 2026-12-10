@@ -33,9 +33,9 @@ RUN mkdir -p /tmp/govulncheck && cd /tmp/govulncheck \
  && GOFLAGS=-mod=mod go get golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION} \
  && GOFLAGS=-mod=mod go build -trimpath -o /out/govulncheck golang.org/x/vuln/cmd/govulncheck
 
-FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.7
+FROM --platform=linux/amd64 ghcr.io/zon/base-dev:1.0.8
 
-ARG GO_DEV_VERSION=1.0.8
+ARG GO_DEV_VERSION=1.0.9
 ARG STATICCHECK_VERSION=2026.2.2
 ARG STATICCHECK_SHA256=14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c
 ARG GOLANGCI_LINT_VERSION=v2.16.0
