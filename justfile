@@ -38,7 +38,7 @@ default:
 
 # Trigger the dependency update workflow.
 update:
-    octoba publish dependencies.update
+    octoba publish dev-containers.update
 
 # Build every image.
 build: build-base build-go build-terraform build-rust build-bevy

@@ -38,15 +38,15 @@ repos:
     workingDir: true
 
 triggers:
-  dependencies.update:
+  dev-containers.update:
     mutex: dependencies-update
     out:
-      - subject: dependencies.outdated
+      - subject: dev-containers.outdated
         schema: outdated-dependencies
         fanout: true
-    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dependencies.outdated`.
+    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dev-containers.outdated`.
 
-  dependencies.outdated:
+  dev-containers.outdated:
     input:
       schema: outdated-dependency
     prompt: Use the update-dependency skill to update the input dependency.
@@ -64,7 +64,7 @@ schedule:
     name: dependencies-update-weekly
     mutex: dependencies-update
     out:
-      - subject: dependencies.outdated
+      - subject: dev-containers.outdated
         schema: outdated-dependencies
         fanout: true
-    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dependencies.outdated`.
+    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dev-containers.outdated`.
