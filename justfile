@@ -113,6 +113,7 @@ test-go: build-go
     grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
     podman run --rm --entrypoint /bin/sh {{go_image}}:dev -c \
       'go version | grep -F {{go_version}} \
+       && gcc --version | grep -F gcc \
        && gopls version | grep -F {{go_gopls_version}} \
        && staticcheck --version | grep -F {{go_staticcheck_version}} \
        && golangci-lint version | grep -F {{go_golangci_lint_version}} \

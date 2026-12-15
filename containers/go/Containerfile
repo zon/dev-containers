@@ -46,6 +46,11 @@ LABEL org.opencontainers.image.title="go-dev" \
       org.opencontainers.image.source="https://github.com/zon/dev-containers" \
       org.opencontainers.image.version="${GO_DEV_VERSION}"
 
+# The race detector and cgo need a C compiler and linker.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential \
+ && rm -rf /var/lib/apt/lists/* /usr/share/doc/* /usr/share/info/*
+
 COPY --from=go-tools /usr/local/go /usr/local/go
 COPY --from=go-tools /out/gopls /usr/local/bin/gopls
 COPY --from=go-tools /out/air /usr/local/bin/air
