@@ -1,3 +1,4 @@
+context: lab
 namespace: ralph-dev-containers
 
 image: ghcr.io/zon/base-dev:1.0.13
