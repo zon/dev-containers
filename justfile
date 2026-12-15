@@ -3,7 +3,7 @@ rust_dev_version := "1.0.11"
 bevy_dev_version := "1.0.11"
 
 go_version := "1.27.5"
-go_dev_version := "1.0.14"
+go_dev_version := "1.0.15"
 go_gopls_version := "v0.24.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
@@ -13,7 +13,7 @@ go_govulncheck_version := "v1.11.0"
 
 terraform_version := "1.17.3"
 helm_version := "v4.3.3"
-terraform_dev_version := "1.1.10"
+terraform_dev_version := "1.1.11"
 
 base_version := "1.0.13"
 base_git_version := "2.56.1"
@@ -113,6 +113,7 @@ test-go: build-go
     grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
     podman run --rm --entrypoint /bin/sh {{go_image}}:dev -c \
       'go version | grep -F {{go_version}} \
+       && gcc --version | grep -F gcc \
        && gopls version | grep -F {{go_gopls_version}} \
        && staticcheck --version | grep -F {{go_staticcheck_version}} \
        && golangci-lint version | grep -F {{go_golangci_lint_version}} \
