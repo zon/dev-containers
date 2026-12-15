@@ -51,11 +51,11 @@ triggers:
       schema: outdated-dependency
     prompt: Use the update-dependency skill to update the input dependency.
 
-  github.zon/ralph.push:
+  github.zon/ralph.workflow_run:
     mutex: update
     prompt: Use the update-dependency skill to update ralph to the latest dev prerelease.
 
-  github.zon/octoba.push:
+  github.zon/octoba.workflow_run:
     mutex: update
     prompt: Use the update-dependency skill to update octoba to the latest dev prerelease.
 
