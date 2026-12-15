@@ -1,17 +1,54 @@
 namespace: ralph-dev-containers
 
-image: ghcr.io/zon/base-dev:1.0.11
+image: ghcr.io/zon/base-dev:1.0.13
 
 model: deepseek/deepseek-flash#high
+
+schemas:
+  outdated-dependency:
+    type: object
+    required: [name, version, newest, type, direct, sources]
+    properties:
+      name: {type: string}
+      version: {type: string}
+      newest: {type: string}
+      type: {type: string}
+      direct: {const: true}
+      sources:
+        type: array
+        items: {type: string}
+  outdated-dependencies:
+    type: array
+    items:
+      type: object
+      required: [name, version, newest, type, direct, sources]
+      properties:
+        name: {type: string}
+        version: {type: string}
+        newest: {type: string}
+        type: {type: string}
+        direct: {const: true}
+        sources:
+          type: array
+          items: {type: string}
 
 repos:
   - uri: https://github.com/zon/dev-containers
     workingDir: true
 
 triggers:
-  github.zon/dev-containers.push:
-    mutex: update
-    prompt: Use the update-dependency skill.
+  dependencies.update:
+    mutex: dependencies-update
+    out:
+      - subject: dependencies.outdated
+        schema: outdated-dependencies
+        fanout: true
+    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dependencies.outdated`.
+
+  dependencies.outdated:
+    input:
+      schema: outdated-dependency
+    prompt: Use the update-dependency skill to update the input dependency.
 
   github.zon/ralph.push:
     mutex: update
@@ -20,3 +57,13 @@ triggers:
   github.zon/octoba.push:
     mutex: update
     prompt: Use the update-dependency skill to update octoba to the latest dev prerelease.
+
+schedule:
+  "0 0 * * 1":
+    name: dependencies-update-weekly
+    mutex: dependencies-update
+    out:
+      - subject: dependencies.outdated
+        schema: outdated-dependencies
+        fanout: true
+    prompt: Use the find-outdated-dependencies skill. Publish the direct outdated dependencies with `octoba output dependencies.outdated`.
