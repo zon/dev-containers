@@ -36,6 +36,10 @@ bevy_image := "ghcr.io/zon/bevy-dev"
 default:
     @just --list
 
+# Trigger the dependency update workflow.
+update:
+    octoba publish dependencies.update
+
 # Build every image.
 build: build-base build-go build-terraform build-rust build-bevy
 
