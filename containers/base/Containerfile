@@ -97,7 +97,7 @@ RUN git clone --quiet --depth 1 --branch "${ARGO_VERSION}" https://github.com/ar
       -ldflags "-s -w -X github.com/argoproj/argo-workflows/v4.version=${ARGO_VERSION}" \
       -o /out/argo ./cmd/argo
 
-FROM --platform=linux/amd64 docker.io/oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS opencode
+FROM --platform=linux/amd64 docker.io/oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS opencode
 
 ENV BUN_INSTALL=/usr/local/bun
 ENV BUN_INSTALL_BIN=${BUN_INSTALL}/bin
@@ -117,7 +117,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.13
+ARG BASE_VERSION=1.0.14
 ARG GH_VERSION=2.107.0
 ARG GH_SHA256=eef63efde703127117947baa68b4b21d29b3959a839a5ff131bcbad5e1967ba2
 ARG KUBECTL_VERSION=v1.37.4
