@@ -41,7 +41,7 @@ FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75
 ARG RALPH_VERSION=29.2.16-dev
 ARG OCTOBA_VERSION=1.0.0-d87
 ARG ZPECS_COMMIT=561914f64207a16b51ebe934f0a76d70bf06a11a
-ARG OCR_VERSION=1.14.11
+ARG OCR_VERSION=1.14.16
 ARG OCR_NET_VERSION=v0.65.0
 
 ENV CGO_ENABLED=0
@@ -64,7 +64,7 @@ RUN git clone --quiet https://github.com/zon/specs.git /tmp/specs \
       -ldflags "-s -w -X main.version=$(cat VERSION)" \
       -o /out/zpecs ./cmd/zpecs
 
-# The Open Code Review release ships golang.org/x/net v0.60.0 with a known HIGH
+# The Open Code Review release ships golang.org/x/net v0.64.0 with a known HIGH
 # finding, and a released binary cannot be patched. Build the command from the
 # release tag with the dependency raised. Drop the override once a release
 # ships golang.org/x/net v0.65.0 or later.
@@ -117,7 +117,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.13
+ARG BASE_VERSION=1.0.14
 ARG GH_VERSION=2.107.0
 ARG GH_SHA256=eef63efde703127117947baa68b4b21d29b3959a839a5ff131bcbad5e1967ba2
 ARG KUBECTL_VERSION=v1.37.4
