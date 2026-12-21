@@ -1,6 +1,6 @@
 rust_version := "1.100.1"
-rust_dev_version := "1.0.11"
-bevy_dev_version := "1.0.11"
+rust_dev_version := "1.0.12"
+bevy_dev_version := "1.0.12"
 
 go_version := "1.27.5"
 go_dev_version := "1.0.15"
