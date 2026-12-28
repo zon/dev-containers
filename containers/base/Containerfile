@@ -3,8 +3,8 @@
 # otherwise embed amd64 tools and fail at runtime.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS git
 
-ARG GIT_VERSION=2.56.1
-ARG GIT_SHA256=f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+ARG GIT_VERSION=2.98.0
+ARG GIT_SHA256=e47d8a27b093a7f1c3bb7dd0b11af9a9f187b14b62349033f45e7e3c7ad15725
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
@@ -117,7 +117,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.13
+ARG BASE_VERSION=1.0.14
 ARG GH_VERSION=2.107.0
 ARG GH_SHA256=eef63efde703127117947baa68b4b21d29b3959a839a5ff131bcbad5e1967ba2
 ARG KUBECTL_VERSION=v1.37.4
