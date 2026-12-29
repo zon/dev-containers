@@ -29,4 +29,4 @@ workflow:
 
 ## Pinning
 
-Pin a version tag for reproducible runs. The `latest` tag follows the `main` branch.
+Pin a version tag for reproducible runs. The `latest` tag follows the `main` branch, and the `dev` tag follows the `dev` branch.
