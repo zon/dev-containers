@@ -3,6 +3,7 @@ name: Publish containers
 on:
   push:
     branches:
+      - dev
       - main
     paths:
       - "containers/**"
@@ -10,6 +11,8 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/publish-image.yml"
       - ".github/workflows/publish.yml"
+      - "justfile"
+      - "scripts/**"
   pull_request:
     paths:
       - "containers/**"
@@ -17,14 +20,17 @@ on:
       - ".github/scripts/**"
       - ".github/workflows/publish-image.yml"
       - ".github/workflows/publish.yml"
+      - "justfile"
+      - "scripts/**"
   workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
-# Serialize publishing runs so two pushes do not race the published-tag check.
-# Pull request runs use their own ref and are not blocked by a main run.
+# Serialize publishing runs so two pushes do not race the published-tag checks
+# or dev build numbers. Pull request runs use their own ref and are not blocked
+# by a dev or main run.
 concurrency:
   group: publish-containers-${{ github.ref }}
   cancel-in-progress: false
@@ -101,16 +107,44 @@ jobs:
           push: 'false'
           skip-existing: 'false'
 
+  check:
+    name: Check version bumps
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check version bumps
+        env:
+          BRANCH: ${{ github.ref_name }}
+          BASE: ${{ github.event.before }}
+        run: |
+          if [[ "$BRANCH" == "dev" ]]; then
+            scripts/check-version.sh origin/main HEAD
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            scripts/check-version.sh "$BASE" HEAD
+          else
+            scripts/check-version.sh HEAD HEAD
+          fi
+
   # Publishing runs build each image on its own runner. A child job starts only
-  # after its parent job has pushed, so FROM resolves against GHCR. Each image
-  # is scanned and pushed as soon as it builds, and an image whose version tag
-  # is already published is skipped entirely. go and rust share the base parent
-  # and run in parallel; terraform waits for go.
+  # after its parent job has published, so FROM resolves against GHCR. Each
+  # image is scanned and pushed as soon as it builds. Unchanged prod images and
+  # unreleased dev images skip the build, scan, and push.
   base:
     name: Publish base-dev
-    if: github.event_name != 'pull_request' && success()
+    needs: check
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
+      mode: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
       image: base-dev
       context: containers/base
       containerfile: containers/base/Containerfile
@@ -118,39 +152,63 @@ jobs:
   go:
     name: Publish go-dev
     needs: base
-    if: github.event_name != 'pull_request' && success()
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
+      mode: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
       image: go-dev
       context: containers/go
       containerfile: containers/go/Containerfile
+      parent: base-dev
+      parent-arg: BASE_IMAGE
 
   terraform:
     name: Publish terraform-dev
     needs: go
-    if: github.event_name != 'pull_request' && success()
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
+      mode: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
       image: terraform-dev
       context: containers/terraform
       containerfile: containers/terraform/Containerfile
+      parent: go-dev
+      parent-arg: GO_IMAGE
 
   rust:
     name: Publish rust-dev
     needs: base
-    if: github.event_name != 'pull_request' && success()
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
+      mode: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
       image: rust-dev
       context: containers/rust
       containerfile: containers/rust/Containerfile
+      parent: base-dev
+      parent-arg: BASE_IMAGE
 
   bevy:
     name: Publish bevy-dev
     needs: rust
-    if: github.event_name != 'pull_request' && success()
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    permissions:
+      contents: write
+      packages: write
     uses: ./.github/workflows/publish-image.yml
     with:
+      mode: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
       image: bevy-dev
       context: containers/bevy
       containerfile: containers/bevy/Containerfile
+      parent: rust-dev
+      parent-arg: RUST_IMAGE

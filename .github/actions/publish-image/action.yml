@@ -14,6 +14,14 @@ inputs:
   version:
     description: Version tag for the image.
     required: true
+  channel-tag:
+    description: Moving channel tag to push with the image, for example latest or dev.
+    required: false
+    default: ""
+  build-args:
+    description: Newline-separated build arguments.
+    required: false
+    default: ""
   push:
     description: Push the image after scanning.
     required: true
@@ -22,14 +30,17 @@ inputs:
     required: false
     default: "false"
 
+outputs:
+  published:
+    description: Whether the action pushed the image.
+    value: ${{ steps.push.outputs.published }}
+
 runs:
   using: composite
   steps:
     - name: Check whether ${{ inputs.image }} is published
       id: exists
-      # A manual dispatch from another branch only publishes a sha tag, so only
-      # treat the version tag as authoritative on the default branch.
-      if: inputs.skip-existing == 'true' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+      if: inputs.skip-existing == 'true'
       shell: bash
       run: |
         if docker manifest inspect "ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}:${{ inputs.version }}" >/dev/null 2>&1; then
@@ -38,18 +49,27 @@ runs:
           echo "exists=false" >> "$GITHUB_OUTPUT"
         fi
 
-    - name: Resolve ${{ inputs.image }} metadata
-      id: meta
+    - name: Resolve ${{ inputs.image }} tags
+      id: tags
       if: steps.exists.outputs.exists != 'true'
-      uses: docker/metadata-action@v6
-      with:
-        images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}
-        tags: |
-          type=raw,value=${{ inputs.version }},enable={{is_default_branch}}
-          type=raw,value=latest,enable={{is_default_branch}}
-          type=sha,format=short,prefix=sha-
-        labels: |
-          org.opencontainers.image.revision=${{ github.sha }}
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        CHANNEL_TAG: ${{ inputs.channel-tag }}
+      run: |
+        image="ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}"
+        version_tag="${image}:${VERSION}"
+        sha_tag="${image}:sha-${GITHUB_SHA:0:7}"
+        tags="${version_tag}"$'\n'"${sha_tag}"
+        if [[ -n "$CHANNEL_TAG" ]]; then
+          tags="${version_tag}"$'\n'"${image}:${CHANNEL_TAG}"$'\n'"${sha_tag}"
+        fi
+        {
+          echo "version-tag=${version_tag}"
+          echo 'tags<<EOF'
+          printf '%s\n' "$tags"
+          echo 'EOF'
+        } >> "$GITHUB_OUTPUT"
 
     - name: Build ${{ inputs.image }}
       if: steps.exists.outputs.exists != 'true'
@@ -61,17 +81,17 @@ runs:
         load: true
         push: false
         # The version tag is always local so a child image can resolve its
-        # parent on a pull request. Only metadata tags are pushed.
-        tags: |
-          ${{ steps.meta.outputs.tags }}
-          ghcr.io/${{ github.repository_owner }}/${{ inputs.image }}:${{ inputs.version }}
-        labels: ${{ steps.meta.outputs.labels }}
+        # parent on a pull request. Only the resolved tags are pushed.
+        tags: ${{ steps.tags.outputs.tags }}
+        build-args: ${{ inputs.build-args }}
+        labels: |
+          org.opencontainers.image.revision=${{ github.sha }}
 
     - name: Scan ${{ inputs.image }} with Trivy
       if: steps.exists.outputs.exists != 'true'
       uses: aquasecurity/trivy-action@v0.36.0
       with:
-        image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+        image-ref: ${{ steps.tags.outputs.version-tag }}
         format: table
         severity: CRITICAL
         exit-code: '1'
@@ -81,11 +101,15 @@ runs:
         ignore-unfixed: true
 
     - name: Push ${{ inputs.image }}
+      id: push
       if: inputs.push == 'true' && steps.exists.outputs.exists != 'true'
       shell: bash
       env:
-        TAGS: ${{ steps.meta.outputs.tags }}
+        TAGS: ${{ steps.tags.outputs.tags }}
       run: |
         printf '%s\n' "$TAGS" | while IFS= read -r tag; do
-          [ -n "$tag" ] && docker push "$tag"
+          if [[ -n "$tag" ]]; then
+            docker push "$tag"
+          fi
         done
+        echo "published=true" >> "$GITHUB_OUTPUT"
