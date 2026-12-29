@@ -66,7 +66,7 @@ test-versions:
 test-versioning:
     tests/versioning.sh
 
-# Confirm the publish workflow builds every image and only pushes off pull requests.
+# Confirm the publish workflow builds every image on dev and main.
 test-publish:
     tests/publish-workflow.sh
 
