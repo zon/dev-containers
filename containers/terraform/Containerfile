@@ -1,7 +1,7 @@
 # Pin every stage to linux/amd64. The Terraform and Helm releases and the parent's Go
 # toolchain are amd64 builds, so a host-architecture build on an arm64 machine
 # would otherwise embed amd64 tools and fail at runtime.
-ARG GO_IMAGE=ghcr.io/zon/go-dev:1.0.21
+ARG GO_IMAGE=ghcr.io/zon/go-dev:1.0.22
 
 FROM --platform=linux/amd64 ${GO_IMAGE} AS terraform
 
@@ -27,7 +27,7 @@ RUN curl -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" -o 
 
 FROM --platform=linux/amd64 ${GO_IMAGE}
 
-ARG TERRAFORM_DEV_VERSION=1.1.17
+ARG TERRAFORM_DEV_VERSION=1.1.18
 
 LABEL org.opencontainers.image.title="terraform-dev" \
       org.opencontainers.image.description="Terraform, Helm, and PostgreSQL client development tools for CI/CD pipelines and coding agents" \

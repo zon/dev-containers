@@ -41,7 +41,7 @@ FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75
 ARG RALPH_VERSION=29.2.16-dev
 ARG OCTOBA_VERSION=1.0.0-d87
 ARG ZPECS_COMMIT=561914f64207a16b51ebe934f0a76d70bf06a11a
-ARG OCR_VERSION=1.14.11
+ARG OCR_VERSION=1.15.3
 ARG OCR_NET_VERSION=v0.65.0
 
 ENV CGO_ENABLED=0
@@ -64,7 +64,7 @@ RUN git clone --quiet https://github.com/zon/specs.git /tmp/specs \
       -ldflags "-s -w -X main.version=$(cat VERSION)" \
       -o /out/zpecs ./cmd/zpecs
 
-# The Open Code Review release ships golang.org/x/net v0.60.0 with a known HIGH
+# The Open Code Review release ships golang.org/x/net v0.64.0 with a known HIGH
 # finding, and a released binary cannot be patched. Build the command from the
 # release tag with the dependency raised. Drop the override once a release
 # ships golang.org/x/net v0.65.0 or later.
@@ -77,7 +77,7 @@ RUN git clone --quiet --depth 1 --branch "v${OCR_VERSION}" https://github.com/al
 
 FROM --platform=linux/amd64 docker.io/library/golang:1.27.5-trixie@sha256:523e75d7317f946a01ec5c2be132f9b54a7440a23c82cc1c05410652921e8001 AS argo
 
-ARG ARGO_VERSION=v4.1.7
+ARG ARGO_VERSION=v4.1.8
 ARG ARGO_JOSE_VERSION=v4.1.9
 ARG ARGO_NET_VERSION=v0.65.0
 
@@ -97,7 +97,7 @@ RUN git clone --quiet --depth 1 --branch "${ARGO_VERSION}" https://github.com/ar
       -ldflags "-s -w -X github.com/argoproj/argo-workflows/v4.version=${ARGO_VERSION}" \
       -o /out/argo ./cmd/argo
 
-FROM --platform=linux/amd64 docker.io/oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS opencode
+FROM --platform=linux/amd64 docker.io/oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS opencode
 
 ENV BUN_INSTALL=/usr/local/bun
 ENV BUN_INSTALL_BIN=${BUN_INSTALL}/bin
@@ -117,7 +117,7 @@ RUN bun install -g --trust @opencode/cli@${OPENCODE_VERSION} \
 # for remote workflows.
 FROM --platform=linux/amd64 docker.io/library/debian:13.8-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
-ARG BASE_VERSION=1.0.16
+ARG BASE_VERSION=1.0.17
 ARG GH_VERSION=2.108.0
 ARG GH_SHA256=76a64c047e63e296c7dc193ec56918dd852b6da8f1dbeeab5e60eb1faed01b7f
 ARG KUBECTL_VERSION=v1.38.0
