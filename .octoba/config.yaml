@@ -6,36 +6,31 @@ image: ghcr.io/zon/base-dev:1.0.13
 model: deepseek/deepseek-flash#high
 
 schemas:
-  outdated-dependency:
-    type: object
-    required: [name, version, newest, type, direct, sources]
-    properties:
-      name: {type: string}
-      version: {type: string}
-      newest: {type: string}
-      type: {type: string}
-      direct: {const: true}
-      sources:
-        type: array
-        items: {type: string}
-  outdated-dependencies:
-    type: array
-    items:
-      type: object
-      required: [name, version, newest, type, direct, sources]
-      properties:
-        name: {type: string}
-        version: {type: string}
-        newest: {type: string}
-        type: {type: string}
-        direct: {const: true}
-        sources:
-          type: array
-          items: {type: string}
+  outdated-dependency: .octoba/schemas/outdated-dependency.json
+  outdated-dependencies: .octoba/schemas/outdated-dependencies.json
 
 repos:
   - uri: https://github.com/zon/dev-containers
+    branch: dev
     workingDir: true
+
+webhooks:
+  github.zon/dev-containers.pr-comment:
+    events: [pull_request_review_comment, issue_comment]
+    filters:
+      require:
+        - path: action
+          values: [created]
+        - path: sender.login
+          values: [zon]
+  github.zon/dev-containers.workflow-failure:
+    events: [workflow_run]
+    filters:
+      require:
+        - path: action
+          values: [completed]
+        - path: workflow_run.conclusion
+          values: [failure]
 
 triggers:
   dev-containers.update:
@@ -49,7 +44,7 @@ triggers:
   dev-containers.outdated:
     input:
       schema: outdated-dependency
-    prompt: Use the update-dependency skill to update the input dependency.
+    prompt: Use the update-dependency skill to update the input dependency. Open the pull request against dev.
 
   github.zon/ralph.workflow_run:
     mutex: update
@@ -58,6 +53,29 @@ triggers:
   github.zon/octoba.workflow_run:
     mutex: update
     prompt: Use the update-dependency skill to update octoba to the latest dev prerelease.
+
+  github.zon/dev-containers.pr-comment:
+    mutex: true
+    prompt: |
+      You are a maintainer of this repository.
+
+      Address one GitHub comment on a pull request.
+
+      `octoba input` prints the GitHub webhook payload. It is one of two kinds:
+      * Review comment — an inline comment on the pull request diff. The payload has a `pull_request` object, and `comment.id` is the comment to answer.
+      * Conversation comment — a comment on the pull request conversation. The payload has an `issue` object, and `issue.pull_request` is present when the issue is a pull request.
+
+      1. Read the payload with `octoba input`.
+      2. If the payload is a conversation comment and `issue.pull_request` is absent, the comment is on a plain issue. Stop without changes or replies.
+      3. Check out the pull request head branch.
+      4. If the comment requests changes, make and verify the smallest change that satisfies it, then commit and push it to the pull request head branch.
+      5. If you cannot complete the request, for example because a conflict needs a decision you cannot make, push nothing and explain why in your reply.
+
+      Reply with a response to the comment. Answer a review comment in its review thread. Answer a conversation comment with a new comment on the pull request conversation.
+
+  github.zon/dev-containers.workflow-failure:
+    mutex: true
+    prompt: Use the fix-workflow skill to fix the failed GitHub Actions workflow run from the input payload and open the pull request against dev.
 
 schedule:
   "0 0 * * 1":
