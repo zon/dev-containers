@@ -1,4 +1,4 @@
-rust_version := "1.100.1"
+rust_version := "1.101.0"
 rust_dev_version := "1.0.16"
 bevy_dev_version := "1.0.16"
 
@@ -21,9 +21,9 @@ base_gh_version := "2.108.0"
 base_ralph_version := "29.2.16-dev"
 base_octoba_version := "1.0.0-d87"
 base_zpecs_version := "0.17.0"
-base_ocr_version := "1.14.11"
+base_ocr_version := "1.15.3"
 base_opencode_version := "2.6.7"
-base_argo_version := "v4.1.7"
+base_argo_version := "v4.1.8"
 base_kubectl_version := "v1.38.0"
 
 base_image := "ghcr.io/zon/base-dev"
