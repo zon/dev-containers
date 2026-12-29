@@ -1,4 +1,4 @@
-rust_version := "1.100.1"
+rust_version := "1.101.0"
 rust_dev_version := "1.0.16"
 bevy_dev_version := "1.0.16"
 
