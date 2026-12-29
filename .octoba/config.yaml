@@ -11,6 +11,7 @@ schemas:
 
 repos:
   - uri: https://github.com/zon/dev-containers
+    branch: dev
     workingDir: true
 
 webhooks:
@@ -43,7 +44,7 @@ triggers:
   dev-containers.outdated:
     input:
       schema: outdated-dependency
-    prompt: Use the update-dependency skill to update the input dependency.
+    prompt: Use the update-dependency skill to update the input dependency. Open the pull request against dev.
 
   github.zon/ralph.workflow_run:
     mutex: update
@@ -74,7 +75,7 @@ triggers:
 
   github.zon/dev-containers.workflow-failure:
     mutex: true
-    prompt: Use the fix-workflow skill to fix the failed GitHub Actions workflow run from the input payload and open the pull request against main.
+    prompt: Use the fix-workflow skill to fix the failed GitHub Actions workflow run from the input payload and open the pull request against dev.
 
 schedule:
   "0 0 * * 1":
