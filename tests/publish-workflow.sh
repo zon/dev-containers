@@ -50,8 +50,8 @@ done
 for branch in dev main; do
   grep -qF "      - $branch" "$workflow" || fail "does not run on push to $branch"
 done
-grep -qF '  pull_request:' "$workflow" || fail "does not run on pull requests"
-grep -qF '  workflow_dispatch:' "$workflow" || fail "does not run on manual dispatch"
+grep -qF '  pull_request:' "$workflow" && fail "runs on pull requests"
+grep -qF '  workflow_dispatch:' "$workflow" && fail "runs on manual dispatch"
 grep -qF 'packages: write' "$workflow" || fail "cannot publish packages"
 grep -qF 'contents: write' "$workflow" || fail "cannot push release tags"
 grep -qF 'concurrency:' "$workflow" || fail "does not serialize publishing runs"
@@ -66,42 +66,6 @@ for file in "$workflow" "$reusable"; do
     count=$(grep -cF "$step" "$file" || true)
     [ "$count" -eq 0 ] || fail "$file duplicates $step"
   done
-done
-
-verify=$(job_block verify)
-[ -n "$verify" ] || fail "missing verify job"
-printf '%s\n' "$verify" | grep -qF "if: github.event_name == 'pull_request'" \
-  || fail "verify job does not run only on pull requests"
-printf '%s\n' "$verify" | grep -qF 'run: .github/scripts/versions.sh >> "$GITHUB_OUTPUT"' \
-  || fail "verify job does not resolve versions from the justfile"
-count=$(count_of 'uses: ./.github/actions/publish-image' "$verify")
-[ "$count" -eq 5 ] || fail "verify invokes the publish action $count times, expected 5"
-count=$(count_of "push: 'false'" "$verify")
-[ "$count" -eq 5 ] || fail "verify pushes $count images, expected 0"
-count=$(count_of "skip-existing: 'false'" "$verify")
-[ "$count" -eq 5 ] || fail "verify skips $count images, expected 0"
-count=$(count_of 'Log in to GHCR' "$verify")
-[ "$count" -eq 0 ] || fail "verify logs in to GHCR"
-
-verify_order=$(printf '%s\n' "$verify" | awk '
-  /^[[:space:]]+image: (base|go|terraform|rust|bevy)-dev$/ {
-    sub(/^.*image: /, "")
-    sub(/-dev$/, "")
-    print
-  }
-')
-[ "$verify_order" = "$(printf '%s\n' "$images" | tr ' ' '\n')" ] \
-  || fail "verify builds images out of dependency order: $(printf '%s' "$verify_order" | tr '\n' ' ')"
-
-for image in $images; do
-  printf '%s\n' "$verify" | grep -qF "image: $image-dev" \
-    || fail "verify does not build $image-dev"
-  printf '%s\n' "$verify" | grep -qF "context: containers/$image" \
-    || fail "verify does not build $image-dev from its context"
-  printf '%s\n' "$verify" | grep -qF "containerfile: containers/$image/Containerfile" \
-    || fail "verify does not build $image-dev from its Containerfile"
-  printf '%s\n' "$verify" | grep -qF "version: \${{ steps.versions.outputs.$image }}" \
-    || fail "verify does not use the $image-dev version from the justfile"
 done
 
 check=$(job_block check)

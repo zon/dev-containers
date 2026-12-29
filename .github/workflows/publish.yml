@@ -13,103 +13,21 @@ on:
       - ".github/workflows/publish.yml"
       - "justfile"
       - "scripts/**"
-  pull_request:
-    paths:
-      - "containers/**"
-      - ".github/actions/publish-image/**"
-      - ".github/scripts/**"
-      - ".github/workflows/publish-image.yml"
-      - ".github/workflows/publish.yml"
-      - "justfile"
-      - "scripts/**"
-  workflow_dispatch:
 
 permissions:
   contents: read
   packages: write
 
 # Serialize publishing runs so two pushes do not race the published-tag checks
-# or dev build numbers. Pull request runs use their own ref and are not blocked
-# by a dev or main run.
+# or dev build numbers.
 concurrency:
   group: publish-containers-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  # A pull request cannot push, so children resolve their parent from the image
-  # store of this one job. Build and scan every image, but publish nothing.
-  verify:
-    name: Verify images
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@v7
-
-      - name: Resolve image versions
-        id: versions
-        run: .github/scripts/versions.sh >> "$GITHUB_OUTPUT"
-
-      # The docker driver shares the daemon's image store, so each child image
-      # resolves the parent built earlier in this job instead of a published tag.
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          driver: docker
-
-      - name: Build base-dev
-        uses: ./.github/actions/publish-image
-        with:
-          image: base-dev
-          context: containers/base
-          containerfile: containers/base/Containerfile
-          version: ${{ steps.versions.outputs.base }}
-          push: 'false'
-          skip-existing: 'false'
-
-      - name: Build go-dev
-        uses: ./.github/actions/publish-image
-        with:
-          image: go-dev
-          context: containers/go
-          containerfile: containers/go/Containerfile
-          version: ${{ steps.versions.outputs.go }}
-          push: 'false'
-          skip-existing: 'false'
-
-      - name: Build terraform-dev
-        uses: ./.github/actions/publish-image
-        with:
-          image: terraform-dev
-          context: containers/terraform
-          containerfile: containers/terraform/Containerfile
-          version: ${{ steps.versions.outputs.terraform }}
-          push: 'false'
-          skip-existing: 'false'
-
-      - name: Build rust-dev
-        uses: ./.github/actions/publish-image
-        with:
-          image: rust-dev
-          context: containers/rust
-          containerfile: containers/rust/Containerfile
-          version: ${{ steps.versions.outputs.rust }}
-          push: 'false'
-          skip-existing: 'false'
-
-      - name: Build bevy-dev
-        uses: ./.github/actions/publish-image
-        with:
-          image: bevy-dev
-          context: containers/bevy
-          containerfile: containers/bevy/Containerfile
-          version: ${{ steps.versions.outputs.bevy }}
-          push: 'false'
-          skip-existing: 'false'
-
   check:
     name: Check version bumps
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
@@ -125,7 +43,7 @@ jobs:
         run: |
           if [[ "$BRANCH" == "dev" ]]; then
             scripts/check-version.sh origin/main HEAD
-          elif [[ "$GITHUB_EVENT_NAME" == "push" && -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+          elif [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
             scripts/check-version.sh "$BASE" HEAD
           else
             scripts/check-version.sh HEAD HEAD
@@ -138,7 +56,7 @@ jobs:
   base:
     name: Publish base-dev
     needs: check
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     permissions:
       contents: write
       packages: write
@@ -152,7 +70,7 @@ jobs:
   go:
     name: Publish go-dev
     needs: base
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     permissions:
       contents: write
       packages: write
@@ -168,7 +86,7 @@ jobs:
   terraform:
     name: Publish terraform-dev
     needs: go
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     permissions:
       contents: write
       packages: write
@@ -184,7 +102,7 @@ jobs:
   rust:
     name: Publish rust-dev
     needs: base
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     permissions:
       contents: write
       packages: write
@@ -200,7 +118,7 @@ jobs:
   bevy:
     name: Publish bevy-dev
     needs: rust
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
+    if: (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') && success()
     permissions:
       contents: write
       packages: write
