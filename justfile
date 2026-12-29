@@ -1,30 +1,30 @@
 rust_version := "1.100.1"
-rust_dev_version := "1.0.12"
-bevy_dev_version := "1.0.12"
+rust_dev_version := "1.0.16"
+bevy_dev_version := "1.0.16"
 
 go_version := "1.27.5"
-go_dev_version := "1.0.16"
-go_gopls_version := "v0.24.0"
+go_dev_version := "1.0.22"
+go_gopls_version := "v0.25.0"
 go_staticcheck_version := "2026.2.2"
 go_golangci_lint_version := "2.16.0"
-go_air_version := "v1.67.5"
+go_air_version := "v1.68.0"
 go_templ_version := "v0.3.1118"
 go_govulncheck_version := "v1.11.0"
 
 terraform_version := "1.17.3"
 helm_version := "v4.3.3"
-terraform_dev_version := "1.1.12"
+terraform_dev_version := "1.1.18"
 
-base_version := "1.0.14"
+base_version := "1.0.17"
 base_git_version := "2.56.1"
-base_gh_version := "2.107.0"
+base_gh_version := "2.108.0"
 base_ralph_version := "29.2.16-dev"
 base_octoba_version := "1.0.0-d87"
 base_zpecs_version := "0.16.0"
 base_ocr_version := "1.14.11"
-base_opencode_version := "2.5.1"
+base_opencode_version := "2.6.7"
 base_argo_version := "v4.1.7"
-base_kubectl_version := "v1.37.4"
+base_kubectl_version := "v1.38.0"
 
 base_image := "ghcr.io/zon/base-dev"
 go_image := "ghcr.io/zon/go-dev"
@@ -40,11 +40,15 @@ default:
 update:
     octoba publish dev-containers.update
 
+# Promote dev to main.
+release:
+    @./scripts/release.sh
+
 # Build every image.
 build: build-base build-go build-terraform build-rust build-bevy
 
 # Confirm every built image carries its version and tools.
-test: test-publish test-ralph-image test-versions test-build-recipes test-test-recipes test-base test-go test-terraform test-rust test-bevy
+test: test-publish test-ralph-image test-versions test-versioning test-build-recipes test-test-recipes test-base test-go test-terraform test-rust test-bevy
 
 # Confirm the aggregate build recipe builds every image and each per-image recipe builds one.
 test-build-recipes:
@@ -57,6 +61,10 @@ test-test-recipes:
 # Confirm a change to one image's version leaves the others unchanged.
 test-versions:
     tests/version-independence.sh
+
+# Confirm version bumps and release versions follow the dev and main rules.
+test-versioning:
+    tests/versioning.sh
 
 # Confirm the publish workflow builds every image and only pushes off pull requests.
 test-publish:
@@ -110,7 +118,7 @@ build-go: build-base
 test-go: build-go
     podman image exists {{go_image}}:{{go_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{go_image}}:dev)" = "{{go_dev_version}}"
-    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
+    grep -qF 'ARG BASE_IMAGE=ghcr.io/zon/base-dev:{{base_version}}' containers/go/Containerfile
     podman run --rm --entrypoint /bin/sh {{go_image}}:dev -c \
       'go version | grep -F {{go_version}} \
        && gcc --version | grep -F gcc \
@@ -137,7 +145,7 @@ build-terraform: build-go
 test-terraform: build-terraform
     podman image exists {{terraform_image}}:{{terraform_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{terraform_image}}:dev)" = "{{terraform_dev_version}}"
-    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/go-dev:{{go_dev_version}}' containers/terraform/Containerfile
+    grep -qF 'ARG GO_IMAGE=ghcr.io/zon/go-dev:{{go_dev_version}}' containers/terraform/Containerfile
     podman run --rm --entrypoint /bin/sh {{terraform_image}}:dev -lc \
       'terraform version | grep -F {{terraform_version}} \
        && helm version | grep -F {{helm_version}} \
@@ -159,7 +167,7 @@ build-rust: build-base
 test-rust: build-rust
     podman image exists {{rust_image}}:{{rust_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{rust_image}}:dev)" = "{{rust_dev_version}}"
-    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/base-dev:{{base_version}}' containers/rust/Containerfile
+    grep -qF 'ARG BASE_IMAGE=ghcr.io/zon/base-dev:{{base_version}}' containers/rust/Containerfile
     podman run --rm --entrypoint /bin/sh {{rust_image}}:dev -lc \
       'rustc --version | grep -F {{rust_version}} \
        && cargo --version | grep -F {{rust_version}} \
@@ -185,7 +193,7 @@ build-bevy: build-rust
 test-bevy: build-bevy
     podman image exists {{bevy_image}}:{{bevy_dev_version}}
     test "$(podman image inspect --format '{{"{{"}} index .Config.Labels "org.opencontainers.image.version" {{"}}"}}' {{bevy_image}}:dev)" = "{{bevy_dev_version}}"
-    grep -qF 'FROM --platform=linux/amd64 ghcr.io/zon/rust-dev:{{rust_dev_version}}' containers/bevy/Containerfile
+    grep -qF 'ARG RUST_IMAGE=ghcr.io/zon/rust-dev:{{rust_dev_version}}' containers/bevy/Containerfile
     podman run --rm --entrypoint /bin/sh {{bevy_image}}:dev -lc \
       'rustc --version | grep -F {{rust_version}} \
        && cargo --version | grep -F {{rust_version}} \
