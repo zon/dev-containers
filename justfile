@@ -16,7 +16,7 @@ helm_version := "v4.3.3"
 terraform_dev_version := "1.1.18"
 
 base_version := "1.0.17"
-base_git_version := "2.56.1"
+base_git_version := "2.98.0"
 base_gh_version := "2.108.0"
 base_ralph_version := "29.2.16-dev"
 base_octoba_version := "1.0.0-d87"
